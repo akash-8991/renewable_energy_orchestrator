@@ -50,8 +50,10 @@ def _presigned_url(object_key: str) -> str:
     # generated URL differs, and that host must be one the caller (a
     # browser, not this container) can actually reach.
     public_endpoint = settings.s3_public_endpoint_url or settings.s3_endpoint_url
-    sig_ver = "s3" if ("storage.googleapis.com" in (public_endpoint or "")) else getattr(settings, "s3_signature_version", "s3")
-    cfg = Config(signature_version=sig_ver, s3={"addressing_style": "virtual"})
+    is_gcs = "storage.googleapis.com" in (public_endpoint or "")
+    sig_ver = "s3" if is_gcs else getattr(settings, "s3_signature_version", "s3v4")
+    addr_style = "virtual" if is_gcs else "path"
+    cfg = Config(signature_version=sig_ver, s3={"addressing_style": addr_style})
     client = boto3.client(
         "s3", endpoint_url=public_endpoint, aws_access_key_id=settings.s3_access_key,
         aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region, config=cfg,

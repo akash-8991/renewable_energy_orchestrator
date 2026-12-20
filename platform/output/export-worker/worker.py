@@ -37,8 +37,10 @@ FORMULA_TRIGGER_CHARS = ("=", "+", "-", "@")
 
 
 def _s3_client():
-    sig_ver = "s3" if ("storage.googleapis.com" in (settings.s3_endpoint_url or "")) else getattr(settings, "s3_signature_version", "s3")
-    cfg = Config(signature_version=sig_ver, s3={"addressing_style": "virtual"})
+    is_gcs = "storage.googleapis.com" in (settings.s3_endpoint_url or "")
+    sig_ver = "s3" if is_gcs else getattr(settings, "s3_signature_version", "s3v4")
+    addr_style = "virtual" if is_gcs else "path"
+    cfg = Config(signature_version=sig_ver, s3={"addressing_style": addr_style})
     return boto3.client(
         "s3", endpoint_url=settings.s3_endpoint_url, aws_access_key_id=settings.s3_access_key,
         aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region, config=cfg,
