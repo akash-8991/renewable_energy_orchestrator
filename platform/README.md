@@ -240,7 +240,7 @@ pip install pytest
 DATABASE_URL=postgresql+psycopg2://reo:reo@127.0.0.1:5433/reo_test pytest tests -v
 ```
 
-## AWS deployment (Terraform, not applied)
+## AWS/GCP deployment (Terraform, not applied)
 
 `platform/infrastructure/terraform` provisions a simplified single-account AWS reference
 deployment (VPC with an isolated OT-DMZ tier, ECS Fargate, RDS PostgreSQL, ElastiCache Redis, S3,
@@ -251,5 +251,5 @@ from the spec's full reference architecture and why.
 ```bash
 cd platform/infrastructure/terraform
 terraform init
-terraform plan   # requires AWS credentials; review before ever running apply
+terraform plan   # requires cloud credentials; review before ever running apply
 ```
