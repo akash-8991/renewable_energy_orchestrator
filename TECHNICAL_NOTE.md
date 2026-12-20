@@ -1,7 +1,7 @@
 # Renewable Energy Orchestrator (REO) — Stage 2 Technical Note
 
-**Team:** REO (Akash Mishra — Independent Professional)  
-**Problem Statement:** 1 · Energy Demand Forecasting for Grid Balancing (Odisha Energy Innovation Hackathon 2027)  
+**Team:** REO (Akash Mishra)  
+**Problem Statement:** Energy Demand Forecasting for Grid Balancing
 **Repository:** https://github.com/akash-8991/renewable_energy_orchestrator  
 **Live Deployment:** https://reo-web-d7ix5rx7bq-el.a.run.app  
 
