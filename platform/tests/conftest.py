@@ -9,6 +9,7 @@ import pytest
 # `from models.canonical import X` from any test, matching how every
 # service's own PYTHONPATH is set up in its Dockerfile.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "packages", "reo_common"))
 
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg2://reo:reo@127.0.0.1:5433/reo")

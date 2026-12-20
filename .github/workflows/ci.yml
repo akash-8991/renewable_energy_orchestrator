@@ -34,7 +34,7 @@ jobs:
       ASYNC_DATABASE_URL: postgresql+asyncpg://reo:reo@localhost:5432/reo
       REDIS_URL: redis://localhost:6379/0
       MODEL_PROVIDER: mock
-      PYTHONPATH: ${{ github.workspace }}/platform
+      PYTHONPATH: ${{ github.workspace }}/platform:${{ github.workspace }}/platform/backend
     steps:
       - uses: actions/checkout@v4
 

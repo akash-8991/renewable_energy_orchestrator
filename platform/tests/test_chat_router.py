@@ -1,9 +1,13 @@
 """Unit tests for Signal Explanation & AI Chat Assistant router."""
 
 from datetime import datetime, timezone
+from pathlib import Path
+import sys
 from unittest.mock import MagicMock
 import pytest
 from pydantic import BaseModel
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
 
 from app.routers.chat import (
     CHAT_SYSTEM_PROMPT,
