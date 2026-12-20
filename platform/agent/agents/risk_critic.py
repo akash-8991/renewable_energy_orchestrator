@@ -26,12 +26,14 @@ else's plan — approval is not something you have authority over."""
 
 
 def assess(gateway: ModelGateway, bundle: EvidenceBundle, tenant_id: str, correlation_id: str) -> AgentEnvelope:
-    stale = [t for t in bundle.telemetry if t["freshness"] != "fresh"]
+    stale = [t for t in bundle.telemetry if t.get("freshness") != "fresh"]
     binding = bundle.decision.get("binding_constraints", [])
     evidence = {
         "decision_summary": bundle.decision,
         "binding_constraints": binding,
         "stale_or_degraded_telemetry": stale,
+        "forecast_kpis": bundle.forecast_kpis,
+        "forecast_trajectory": bundle.forecast_trajectory,
         "batteries": bundle.batteries,
         "actions_proposed": bundle.actions,
         "single_asset_concentration_hint": {

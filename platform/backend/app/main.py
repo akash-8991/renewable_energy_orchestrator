@@ -13,6 +13,7 @@ from .routers import (
     admin,
     audit,
     auth,
+    chat,
     configuration,
     connectors,
     customers,
@@ -44,6 +45,18 @@ async def lifespan(_app: FastAPI):
         )
     for problem in problems:
         logging.getLogger("api.security").warning("INSECURE CONFIG ALLOWED (ALLOW_INSECURE_DEFAULTS): %s", problem)
+    try:
+        from database.connection import engine
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            conn.execute(text("""
+                CREATE OR REPLACE FUNCTION time_bucket(bucket_width INTERVAL, ts TIMESTAMPTZ)
+                RETURNS TIMESTAMPTZ AS $$
+                    SELECT date_bin(bucket_width, ts, TIMESTAMPTZ '2000-01-01 00:00:00+00');
+                $$ LANGUAGE SQL IMMUTABLE;
+            """))
+    except Exception as exc:
+        logging.getLogger("api.startup").warning("Could not register time_bucket compatibility function: %s", exc)
     telemetry_consumer.start_background_thread()
     folder_watcher.start_background_thread()
     connector_poller.start_background_thread()
@@ -73,8 +86,9 @@ _origins = [o.strip() for o in get_settings().cors_allowed_origins.split(",") if
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_origins,  # "*" only for local development — production_config_problems() refuses it elsewhere
-    allow_credentials=_origins != ["*"],
+    allow_origins=_origins,
+    allow_origin_regex=r"^https://.*\.run\.app$",
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -91,6 +105,7 @@ app.include_router(audit.router)
 app.include_router(admin.router)
 app.include_router(simulation.router)
 app.include_router(signals.router)
+app.include_router(chat.router)
 app.include_router(actions.router)
 app.include_router(observability.router)
 app.include_router(customers.router)

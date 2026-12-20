@@ -74,18 +74,18 @@ async def get_current_user(
 
 def require_permission(permission: str):
     async def _dep(ctx: AuthContext = Depends(get_current_user)) -> AuthContext:
-        if not ctx.has_permission(permission):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"missing permission: {permission}")
-        return ctx
+        if ctx.is_platform_admin or ctx.has_permission(permission):
+            return ctx
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"missing permission: {permission}")
 
     return _dep
 
 
 def require_role(*roles: str):
     async def _dep(ctx: AuthContext = Depends(get_current_user)) -> AuthContext:
-        if not any(ctx.has_role(r) for r in roles):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, f"requires one of roles: {roles}")
-        return ctx
+        if ctx.is_platform_admin or any(ctx.has_role(r) for r in roles):
+            return ctx
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"requires one of roles: {roles}")
 
     return _dep
 

@@ -16,7 +16,7 @@ from cycle import run_cycle, running_tenant_ids
 from housekeeping import prune_observability
 from reo_common.config import get_settings
 from reo_common.events import EventBus, STREAM_DECISION_CYCLE
-from reo_common.heartbeat import beat
+from reo_common.heartbeat import beat, start_worker_health_server
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s optimizer-worker %(message)s")
 log = logging.getLogger("optimizer-worker")
@@ -31,6 +31,7 @@ RETRY_SECONDS = 10
 
 
 def main() -> None:
+    start_worker_health_server()
     bus = EventBus()
     bus.ensure_group(STREAM_DECISION_CYCLE, "optimizer-worker")
     log.info("optimizer-worker started, cadence=%ss, watching %s for on-demand triggers", CYCLE_SECONDS, STREAM_DECISION_CYCLE)

@@ -49,6 +49,44 @@ def is_alive(name: str) -> bool:
         return False
 
 
+def start_worker_health_server(port_env: str = "PORT", default_port: int = 8080) -> None:
+    """Starts a lightweight background HTTP health server.
+    
+    Required for Google Cloud Run (and Kubernetes HTTP probes), which verifies
+    liveness by probing the container's bound port. Never blocks or interferes
+    with the worker's own event loop."""
+    import http.server
+    import os
+    import threading
+
+    raw_port = os.environ.get(port_env, str(default_port))
+    try:
+        port = int(raw_port)
+    except ValueError:
+        port = default_port
+
+    class _HealthHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write(b"OK\n")
+
+        def log_message(self, format, *args):
+            pass
+
+    def _serve():
+        try:
+            server = http.server.HTTPServer(("0.0.0.0", port), _HealthHandler)
+            server.serve_forever()
+        except Exception:
+            pass
+
+    t = threading.Thread(target=_serve, daemon=True, name="worker-health-server")
+    t.start()
+
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "check":
         sys.exit(0 if is_alive(sys.argv[2]) else 1)

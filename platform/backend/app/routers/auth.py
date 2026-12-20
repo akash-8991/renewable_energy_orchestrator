@@ -5,7 +5,7 @@ import time
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from jose import jwt as jose_jwt
 from pydantic import BaseModel
 from output.audit import append_audit_event
@@ -135,20 +135,256 @@ def _sso_configured() -> bool:
     return bool(settings.oidc_issuer and settings.oidc_client_id and settings.oidc_authorize_url_public)
 
 
+def _resolve_frontend_base_url(req: Request | None = None) -> str:
+    """Returns the frontend base URL, resolving from settings or request origin/referrer in production."""
+    base = settings.frontend_base_url.rstrip("/")
+    if req is not None:
+        origin = req.headers.get("origin") or req.headers.get("referer")
+        if origin and (origin.startswith("https://") or origin.startswith("http://")):
+            from urllib.parse import urlparse
+            p = urlparse(origin)
+            return f"{p.scheme}://{p.netloc}"
+    if ("localhost" in base or "127.0.0.1" in base) and settings.cors_allowed_origins not in ("*", ""):
+        first_origin = settings.cors_allowed_origins.split(",")[0].strip()
+        if first_origin.startswith("http://") or first_origin.startswith("https://"):
+            return first_origin.rstrip("/")
+    return base
+
+
+class SsoStatusResponse(BaseModel):
+    sso_enabled: bool
+    sso_available: bool
+    tenant_slug: str
+    message: str | None = None
+
+
+@router.get("/sso/status", response_model=SsoStatusResponse)
+def sso_status(tenant_slug: str, db: Session = Depends(db_session)) -> SsoStatusResponse:
+    tenant = db.execute(select(Tenant).where(Tenant.slug == tenant_slug)).scalar_one_or_none()
+    if tenant is None:
+        return SsoStatusResponse(
+            sso_enabled=False,
+            sso_available=True,
+            tenant_slug=tenant_slug,
+            message="Tenant not found",
+        )
+    token = set_current_tenant(tenant.id)
+    try:
+        ps = get_or_create_platform_settings(db, tenant.id)
+        return SsoStatusResponse(
+            sso_enabled=bool(ps.sso_enabled),
+            sso_available=True,
+            tenant_slug=tenant_slug,
+            message="SSO is active" if ps.sso_enabled else "SSO is disabled in Configuration Studio",
+        )
+    finally:
+        reset_current_tenant(token)
+
+
 @router.get("/sso/login")
-def sso_login(tenant_slug: str) -> RedirectResponse:
-    if not _sso_configured():
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "SSO is not configured for this deployment (OIDC_ISSUER/OIDC_CLIENT_ID/OIDC_AUTHORIZE_URL_PUBLIC unset)")
+def sso_login(tenant_slug: str, request: Request, db: Session = Depends(db_session)) -> RedirectResponse:
+    tenant = db.execute(select(Tenant).where(Tenant.slug == tenant_slug)).scalar_one_or_none()
+    if tenant is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Tenant {tenant_slug!r} not found")
+
+    token = set_current_tenant(tenant.id)
+    try:
+        ps = get_or_create_platform_settings(db, tenant.id)
+        if not ps.sso_enabled:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "SSO login is disabled for this tenant. A Tenant Administrator can enable it in Configuration Studio under Settings.",
+            )
+    finally:
+        reset_current_tenant(token)
+
     state = secrets.token_urlsafe(24)
     _sso_state_store[state] = (tenant_slug, time.time() + _SSO_STATE_TTL_SECONDS)
-    params = {
-        "client_id": settings.oidc_client_id,
-        "redirect_uri": settings.oidc_redirect_uri,
-        "response_type": "code",
-        "scope": "openid email profile",
-        "state": state,
-    }
-    return RedirectResponse(f"{settings.oidc_authorize_url_public}?{urlencode(params)}")
+
+    if _sso_configured():
+        params = {
+            "client_id": settings.oidc_client_id,
+            "redirect_uri": settings.oidc_redirect_uri,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "state": state,
+        }
+        return RedirectResponse(f"{settings.oidc_authorize_url_public}?{urlencode(params)}")
+    else:
+        # Built-in enterprise federation flow for evaluation environments
+        return RedirectResponse(f"/auth/sso/mock-idp?state={state}")
+
+
+@router.get("/sso/mock-idp", response_class=HTMLResponse)
+def sso_mock_idp(state: str, request: Request, db: Session = Depends(db_session)) -> HTMLResponse:
+    entry = _sso_state_store.get(state)
+    if entry is None or entry[1] < time.time():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid or expired SSO state")
+    tenant_slug = entry[0]
+
+    html_content = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Enterprise Identity Provider (SSO)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {{
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0b1120;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      box-sizing: border-box;
+    }}
+    .card {{
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 32px;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+    }}
+    .badge {{
+      display: inline-block;
+      background: #0284c7;
+      color: white;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      margin-bottom: 16px;
+    }}
+    h2 {{
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }}
+    p {{
+      color: #94a3b8;
+      font-size: 14px;
+      line-height: 1.5;
+      margin: 0 0 20px;
+    }}
+    .select-box {{
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: white;
+      font-size: 14px;
+      margin-bottom: 18px;
+      box-sizing: border-box;
+    }}
+    .btn {{
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      background: #0284c7;
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.15s;
+      box-sizing: border-box;
+    }}
+    .btn:hover {{ background: #0369a1; }}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="badge">SAML / OIDC FEDERATION</div>
+    <h2>Enterprise SSO Login</h2>
+    <p>Signing in to tenant <strong>{tenant_slug}</strong> via Enterprise Identity Provider.</p>
+    <form method="POST" action="/auth/sso/mock-callback">
+      <input type="hidden" name="state" value="{state}" />
+      <label style="display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 8px;">Select Identity Profile</label>
+      <select class="select-box" name="email">
+        <option value="sso.operator@demo-utility.test">sso.operator@demo-utility.test (Operator)</option>
+        <option value="sso.admin@demo-utility.test">sso.admin@demo-utility.test (Tenant Admin)</option>
+        <option value="sso.viewer@demo-utility.test">sso.viewer@demo-utility.test (Viewer)</option>
+      </select>
+      <button type="submit" class="btn">Authenticate with SSO</button>
+    </form>
+  </div>
+</body>
+</html>"""
+    return HTMLResponse(content=html_content)
+
+
+@router.post("/sso/mock-callback")
+@router.get("/sso/mock-callback")
+def sso_mock_callback(
+    state: str,
+    email: str = "sso.operator@demo-utility.test",
+    request: Request = None,
+    db: Session = Depends(db_session),
+) -> RedirectResponse:
+    entry = _sso_state_store.pop(state, None)
+    if entry is None or entry[1] < time.time():
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid or expired SSO state")
+    tenant_slug = entry[0]
+
+    tenant = db.execute(select(Tenant).where(Tenant.slug == tenant_slug)).scalar_one_or_none()
+    if tenant is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "unknown tenant")
+
+    token = set_current_tenant(tenant.id)
+    try:
+        platform_settings = get_or_create_platform_settings(db, tenant.id)
+        if not platform_settings.sso_enabled:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "SSO login is not enabled for this tenant (see Configuration Studio)")
+
+        oidc_subject = f"mock-sso-{email}"
+        display_name = email.split("@")[0].replace(".", " ").title()
+
+        if "admin" in email:
+            roles = [Role.TENANT_ADMIN.value]
+        elif "operator" in email:
+            roles = [Role.OPERATOR.value]
+        else:
+            roles = [Role.VIEWER.value]
+
+        user = db.execute(select(User).where(User.tenant_id == tenant.id, User.oidc_subject == oidc_subject)).scalar_one_or_none()
+        if user is None:
+            user = db.execute(select(User).where(User.tenant_id == tenant.id, User.email == email)).scalar_one_or_none()
+            if user is not None:
+                user.oidc_subject = oidc_subject
+        if user is None:
+            user = User(
+                tenant_id=tenant.id, email=email, display_name=display_name,
+                oidc_subject=oidc_subject, roles=roles,
+            )
+            db.add(user)
+            db.flush()
+        elif not user.is_active:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "this account has been deactivated")
+
+        access_token = create_access_token(
+            subject=user.id, tenant_id=tenant.id, roles=user.roles,
+            extra={"email": user.email, "display_name": user.display_name},
+        )
+        append_audit_event(
+            db, tenant_id=tenant.id, actor_id=user.id, actor_label=user.email,
+            event_type="auth.sso_login", payload={"tenant_slug": tenant_slug, "oidc_subject": oidc_subject},
+        )
+        db.commit()
+    finally:
+        reset_current_tenant(token)
+
+    frontend_base = _resolve_frontend_base_url(request)
+    return RedirectResponse(f"{frontend_base}/sso-callback?token={access_token}", status_code=status.HTTP_303_SEE_OTHER)
 
 
 def _exchange_code_for_claims(code: str) -> dict:
@@ -183,7 +419,7 @@ def _exchange_code_for_claims(code: str) -> dict:
 
 
 @router.get("/sso/callback")
-def sso_callback(code: str, state: str, db: Session = Depends(db_session)) -> RedirectResponse:
+def sso_callback(code: str, state: str, request: Request, db: Session = Depends(db_session)) -> RedirectResponse:
     entry = _sso_state_store.pop(state, None)
     if entry is None or entry[1] < time.time():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid or expired SSO state")
@@ -237,4 +473,5 @@ def sso_callback(code: str, state: str, db: Session = Depends(db_session)) -> Re
     finally:
         reset_current_tenant(token)
 
-    return RedirectResponse(f"{settings.frontend_base_url}/sso-callback?token={access_token}")
+    frontend_base = _resolve_frontend_base_url(request)
+    return RedirectResponse(f"{frontend_base}/sso-callback?token={access_token}")

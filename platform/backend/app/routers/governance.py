@@ -198,6 +198,19 @@ def get_autonomy_policies(
     rows = db.execute(
         select(AutonomyPolicy).where(AutonomyPolicy.tenant_id == ctx.tenant_id, AutonomyPolicy.effective_to.is_(None)).order_by(AutonomyPolicy.effective_from.desc())
     ).scalars().all()
+    if not rows:
+        now = datetime.now(timezone.utc)
+        default_policy = AutonomyPolicy(
+            tenant_id=ctx.tenant_id,
+            scope="portfolio",
+            mode="APPROVAL_REQUIRED",
+            max_action_risk="medium",
+            effective_from=now,
+        )
+        db.add(default_policy)
+        db.commit()
+        db.refresh(default_policy)
+        rows = [default_policy]
     return [
         AutonomyPolicyResponse(
             id=p.id, scope=p.scope, mode=p.mode, max_action_risk=p.max_action_risk,

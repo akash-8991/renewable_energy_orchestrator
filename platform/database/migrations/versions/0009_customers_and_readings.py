@@ -73,9 +73,16 @@ def upgrade() -> None:
     op.create_index(op.f('ix_customer_readings_event_time'), 'customer_readings', ['event_time'], unique=False)
     op.create_index('ix_customer_readings_customer_time', 'customer_readings', ['customer_id', 'event_time'], unique=False)
 
-    op.execute(
-        "SELECT create_hypertable('customer_readings', 'event_time', if_not_exists => TRUE, migrate_data => TRUE);"
-    )
+    conn = op.get_bind()
+    has_timescale = conn.execute(
+        sa.text("SELECT 1 FROM pg_extension WHERE extname = 'timescaledb'")
+    ).scalar()
+    if has_timescale:
+        op.execute(
+            "SELECT create_hypertable('customer_readings', 'event_time', if_not_exists => TRUE, migrate_data => TRUE);"
+        )
+    else:
+        print("Notice: timescaledb extension not active; customer_readings remains standard indexed PostgreSQL table.")
 
 
 def downgrade() -> None:

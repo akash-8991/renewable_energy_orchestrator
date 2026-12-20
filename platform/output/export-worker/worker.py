@@ -18,12 +18,13 @@ import time
 from datetime import datetime, timezone
 
 import boto3
+from botocore.client import Config
 import openpyxl
 from openpyxl.styles import Font
 from reo_common.config import get_settings
 from database.connection import SessionLocal, break_glass_cross_tenant
 from reo_common.events import EventBus
-from reo_common.heartbeat import beat
+from reo_common.heartbeat import beat, start_worker_health_server
 from models.canonical import Action, Approval, Command, Decision, ExportJob, Signal
 from sqlalchemy import select
 
@@ -36,9 +37,11 @@ FORMULA_TRIGGER_CHARS = ("=", "+", "-", "@")
 
 
 def _s3_client():
+    sig_ver = "s3" if ("storage.googleapis.com" in (settings.s3_endpoint_url or "")) else getattr(settings, "s3_signature_version", "s3")
+    cfg = Config(signature_version=sig_ver, s3={"addressing_style": "virtual"})
     return boto3.client(
         "s3", endpoint_url=settings.s3_endpoint_url, aws_access_key_id=settings.s3_access_key,
-        aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region,
+        aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region, config=cfg,
     )
 
 
@@ -206,6 +209,7 @@ def process_export(export_job_id: str) -> None:
 
 
 def main() -> None:
+    start_worker_health_server()
     bus = EventBus()
     bus.ensure_group(STREAM_EXPORT_REQUESTED, "export-worker")
     log.info("export-worker started, watching %s", STREAM_EXPORT_REQUESTED)

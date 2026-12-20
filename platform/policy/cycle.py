@@ -17,18 +17,25 @@ reo.decision.ready).
 from __future__ import annotations
 
 import logging
+import sys
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+_policy_dir = str(Path(__file__).parent)
+if _policy_dir not in sys.path:
+    sys.path.insert(0, _policy_dir)
 
 from actions_builder import AssetRef, build_actions_for_step
 from document_constraints import apply_capacity_derates
 from forecast import generate_and_persist_forecasts
 from reo_common.forecast_ml import effective_criteria, ensure_models_fresh, load_trained_models, models_to_apply
+from reo_common.statement1_model import get_forecast_kpi_snapshot
 from live_weather import fetch_live_weather
 from reo_common.platform_settings import get_or_create_platform_settings
 from policy.engine.autonomy import autonomous_execution_allowed, resolve_autonomy_mode
 from reo_common.config import get_settings
 from database.connection import SessionLocal, break_glass_cross_tenant
-from reo_common.events import CloudEvent, EventBus, STREAM_DECISION_READY, new_correlation_id
+from reo_common.events import CloudEvent, EventBus, STREAM_DASHBOARD_FANOUT, STREAM_DECISION_READY, new_correlation_id
 from policy.engine.execution import build_signal_for_action, dispatch_signal
 from scenario_lab import ScenarioInputs, run_scenario_comparison
 from models.canonical import (
@@ -270,6 +277,7 @@ def run_cycle(trigger: str = "scheduled", tenant_id: str | None = None) -> str |
             # OBSERVE default, never an implicit permissive one)
             autonomy_mode, autonomy_policy = resolve_autonomy_mode(db, tenant_id)
 
+            forecast_kpis = get_forecast_kpi_snapshot()
             decision = Decision(
                 tenant_id=tenant_id,
                 portfolio_id=portfolio.id,
@@ -286,6 +294,7 @@ def run_cycle(trigger: str = "scheduled", tenant_id: str | None = None) -> str |
                 plan={
                     "status": base_result.status,
                     "objective_value": base_result.objective_value,
+                    "forecast_kpis": forecast_kpis,
                     "steps": [
                         {
                             "t": s.t, "import_kw": s.import_kw, "export_kw": s.export_kw,
@@ -357,6 +366,13 @@ def run_cycle(trigger: str = "scheduled", tenant_id: str | None = None) -> str |
                         db.flush()
                         command = dispatch_signal(db, signal, ot_gateway_base_url=settings.ot_gateway_url, actor_label="policy-engine:autonomous")
                         log.info("autonomous dispatch: action=%s signal=%s ack=%s", action.id, signal.id, command.ack_status)
+                        if command.ack_status != "ACK":
+                            bus_alert = EventBus()
+                            bus_alert.publish(STREAM_DASHBOARD_FANOUT, CloudEvent(
+                                type="reo.signal.failed", source="optimizer-worker", tenant_id=tenant_id,
+                                data={"signal_id": signal.id, "action_id": action.id, "target_asset_id": signal.target_asset_id, "ack_status": command.ack_status},
+                                correlation_id=correlation_id,
+                            ))
                     else:
                         signal = build_signal_for_action(db, decision, action)
                         if signal is None:

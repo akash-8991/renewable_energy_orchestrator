@@ -49,6 +49,7 @@ from ..ingestion.generic_table_mapper import (
 )
 from ..ingestion.hackathon_dataset import (
     KNOWN_TABLE_KEYS,
+    UNMAPPED_TABLE_KEYS,
     ingest_reference_rows,
     normalize_table_key,
 )
@@ -92,6 +93,118 @@ class FileIngestResponse(BaseModel):
     proposal_id: str | None = None  # set when this upload produced a new proposal awaiting human review, instead of ingesting anything yet
 
 
+class DirectUploadUrlRequest(BaseModel):
+    file_name: str
+    content_type: str = "text/csv"
+
+
+class DirectUploadUrlResponse(BaseModel):
+    upload_url: str
+    object_key: str
+    file_name: str
+    bucket: str
+
+
+class IngestDirectUploadRequest(BaseModel):
+    object_key: str
+    file_name: str
+
+
+@router.post("/direct-upload-url", response_model=DirectUploadUrlResponse)
+def get_direct_upload_url(
+    body: DirectUploadUrlRequest,
+    ctx: AuthContext = Depends(require_permission("ingest:files")),
+) -> DirectUploadUrlResponse:
+    """Generate a presigned GCS S3 URL for uploading large datasets directly to Cloud Storage,
+    bypassing Cloud Run's 32 MiB HTTP proxy payload limit."""
+    import uuid
+    import boto3
+    from botocore.client import Config
+    from reo_common.config import get_settings
+
+    settings = get_settings()
+    public_endpoint = settings.s3_public_endpoint_url or settings.s3_endpoint_url
+    sig_ver = "s3" if ("storage.googleapis.com" in (public_endpoint or "")) else getattr(settings, "s3_signature_version", "s3")
+    cfg = Config(signature_version=sig_ver, s3={"addressing_style": "virtual"})
+    client = boto3.client(
+        "s3", endpoint_url=public_endpoint, aws_access_key_id=settings.s3_access_key,
+        aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region, config=cfg,
+    )
+    bucket = settings.s3_bucket_lakehouse or settings.s3_bucket_exports
+    object_key = f"direct-uploads/{ctx.tenant_id}/{uuid.uuid4()}_{body.file_name}"
+    upload_url = client.generate_presigned_url(
+        "put_object",
+        Params={"Bucket": bucket, "Key": object_key, "ContentType": body.content_type},
+        ExpiresIn=3600,
+    )
+    return DirectUploadUrlResponse(
+        upload_url=upload_url, object_key=object_key, file_name=body.file_name, bucket=bucket
+    )
+
+
+@router.post("/ingest-direct-upload", response_model=FileIngestResponse)
+def ingest_direct_upload(
+    body: IngestDirectUploadRequest,
+    ctx: AuthContext = Depends(require_permission("ingest:files")),
+    db: Session = Depends(db_session),
+) -> FileIngestResponse:
+    """Ingest a large dataset uploaded directly to Cloud Storage."""
+    import io
+    import boto3
+    from botocore.client import Config
+    from reo_common.config import get_settings
+
+    settings = get_settings()
+    public_endpoint = settings.s3_endpoint_url
+    sig_ver = "s3" if ("storage.googleapis.com" in (public_endpoint or "")) else getattr(settings, "s3_signature_version", "s3")
+    cfg = Config(signature_version=sig_ver, s3={"addressing_style": "virtual"})
+    client = boto3.client(
+        "s3", endpoint_url=public_endpoint, aws_access_key_id=settings.s3_access_key,
+        aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region, config=cfg,
+    )
+    bucket = settings.s3_bucket_lakehouse or settings.s3_bucket_exports
+    try:
+        obj = client.get_object(Bucket=bucket, Key=body.object_key)
+    except Exception as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Uploaded file not found in storage: {exc}") from exc
+
+    table_key = normalize_table_key(body.file_name)
+    if table_key in UNMAPPED_TABLE_KEYS:
+        return FileIngestResponse(
+            lineage_id=None,
+            rows_queued=0,
+            filename=body.file_name,
+            detail={"table": table_key, "status": "not_mapped", "message": f"{table_key!r} isn't mapped onto a canonical entity yet"},
+        )
+
+    if table_key in KNOWN_TABLE_KEYS:
+        if table_key == "customer_energy_consumption_tariff":
+            text_stream = io.TextIOWrapper(obj["Body"], encoding="utf-8", errors="replace")
+            result = ingest_reference_rows(db, ctx.tenant_id, table_key, rows=None, source_label=f"direct:{body.file_name}", content=text_stream)
+        else:
+            content = obj["Body"].read()
+            try:
+                rows = rows_from_file(body.file_name, content)
+            except ValueError as exc:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+            result = ingest_reference_rows(db, ctx.tenant_id, table_key, rows, source_label=f"direct:{body.file_name}")
+        rows_queued = result.get("count", 0)
+        db.commit()
+        return FileIngestResponse(lineage_id=result.get("lineage_id"), rows_queued=rows_queued, filename=body.file_name, detail=result)
+
+    content = obj["Body"].read()
+    try:
+        readings = parse_telemetry_file(body.file_name, content)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    if readings:
+        lineage_id = publish_readings(_get_bus(), ctx.tenant_id, readings)
+        db.commit()
+        return FileIngestResponse(lineage_id=lineage_id, rows_queued=len(readings), filename=body.file_name)
+
+    raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Unrecognized file format for: {body.file_name}")
+
+
 @router.post("/files", response_model=FileIngestResponse)
 async def upload_telemetry_file(
     file: UploadFile, ctx: AuthContext = Depends(require_permission("ingest:files")), db: Session = Depends(db_session)
@@ -111,12 +224,26 @@ async def upload_telemetry_file(
     # generic asset_id/metric/event_time/value/unit shape below, which none
     # of those 8 files are actually shaped like.
     table_key = normalize_table_key(filename)
+    if table_key in UNMAPPED_TABLE_KEYS:
+        return FileIngestResponse(
+            lineage_id=None,
+            rows_queued=0,
+            filename=filename,
+            detail={
+                "table": table_key,
+                "status": "not_mapped",
+                "message": f"{table_key!r} isn't mapped onto a canonical entity yet",
+            },
+        )
     if table_key in KNOWN_TABLE_KEYS:
-        try:
-            rows = rows_from_file(filename, content)
-        except ValueError as exc:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
-        result = ingest_reference_rows(db, ctx.tenant_id, table_key, rows, source_label=f"file:{filename}")
+        if table_key == "customer_energy_consumption_tariff":
+            result = ingest_reference_rows(db, ctx.tenant_id, table_key, rows=None, source_label=f"file:{filename}", content=content)
+        else:
+            try:
+                rows = rows_from_file(filename, content)
+            except ValueError as exc:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+            result = ingest_reference_rows(db, ctx.tenant_id, table_key, rows, source_label=f"file:{filename}")
         rows_queued = result.get("count", 0)
         db.commit()
         return FileIngestResponse(lineage_id=result.get("lineage_id"), rows_queued=rows_queued, filename=filename, detail=result)

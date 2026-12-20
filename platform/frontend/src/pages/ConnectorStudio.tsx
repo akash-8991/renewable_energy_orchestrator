@@ -38,6 +38,8 @@ export default function ConnectorStudio() {
   const [tableName, setTableName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ingestMessage, setIngestMessage] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery<Connector[]>({
     queryKey: ["connectors"],
@@ -49,6 +51,69 @@ export default function ConnectorStudio() {
     qc.invalidateQueries({ queryKey: ["connectors"] });
     qc.invalidateQueries({ queryKey: ["operations-status"] });
   };
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    setError(null);
+    setIngestMessage(null);
+    const summary: string[] = [];
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setUploadProgress(`Processing [${i + 1}/${files.length}]: ${file.name} (${Math.round(file.size / (1024 * 1024))}MB)...`);
+
+        if (file.size > 20 * 1024 * 1024) {
+          // Large file (>20MB) -> Upload directly to Cloud Storage via Presigned URL, bypassing Cloud Run 32MB limit
+          setUploadProgress(`Requesting direct cloud storage upload for ${file.name}...`);
+          const urlRes = await api.post("/ingestion/direct-upload-url", {
+            file_name: file.name,
+            content_type: file.type || "text/csv",
+          });
+          const { upload_url, object_key } = urlRes.data;
+
+          setUploadProgress(`Uploading ${file.name} directly to Cloud Storage...`);
+          // Direct PUT to GCS without touching Cloud Run proxy
+          const uploadHeaders: Record<string, string> = { "Content-Type": file.type || "text/csv" };
+          const response = await fetch(upload_url, {
+            method: "PUT",
+            headers: uploadHeaders,
+            body: file,
+          });
+          if (!response.ok) {
+            throw new Error(`Direct cloud upload failed with status ${response.status}`);
+          }
+
+          setUploadProgress(`Processing and ingesting ${file.name} from cloud storage...`);
+          const res = await api.post("/ingestion/ingest-direct-upload", {
+            object_key,
+            file_name: file.name,
+          }, { timeout: 300000 });
+          const d = res.data;
+          summary.push(d.detail?.status === "not_mapped" ? `${file.name}: skipped (not mapped)` : `${file.name}: ${d.rows_queued} rows queued`);
+        } else {
+          // Standard upload for files under 20MB
+          const formData = new FormData();
+          formData.append("file", file);
+          const res = await api.post("/ingestion/files", formData, { timeout: 180000 });
+          const d = res.data;
+          const msg = d.detail?.status === "not_mapped"
+            ? `${file.name}: skipped (not mapped)`
+            : `${file.name}: ${d.rows_queued} rows queued`;
+          summary.push(msg);
+        }
+      }
+      setIngestMessage(`Upload complete: ${summary.join(" · ")}`);
+      invalidate();
+    } catch (err: any) {
+      setError(err?.response?.data?.detail || err?.message || "File upload failed");
+    } finally {
+      setUploading(false);
+      setUploadProgress(null);
+      if (e.target) e.target.value = "";
+    }
+  }
 
   const create = useMutation({
     mutationFn: async () =>
@@ -80,8 +145,10 @@ export default function ConnectorStudio() {
     onError: (err: any) => setError(err?.response?.data?.detail || "Activation failed"),
   });
   const disable = useMutation({ mutationFn: async (id: string) => (await api.post(`/connectors/${id}/disable`)).data, onSuccess: invalidate });
+  const remove = useMutation({ mutationFn: async (id: string) => (await api.delete(`/connectors/${id}`)).data, onSuccess: invalidate });
+  const removeAll = useMutation({ mutationFn: async () => (await api.delete("/connectors")).data, onSuccess: invalidate });
   const ingest = useMutation({
-    mutationFn: async (id: string) => (await api.post(`/connectors/${id}/ingest`)).data,
+    mutationFn: async (id: string) => (await api.post(`/connectors/${id}/ingest`, {}, { timeout: 180000 })).data,
     onSuccess: (result) => {
       const detail = result.detail;
       const folderMessage = detail?.status === "folder"
@@ -110,7 +177,14 @@ export default function ConnectorStudio() {
     <div>
       <div className="page-header" style={{ marginBottom: 6 }}>
         <h2 className="page-title flush">Connector Studio</h2>
-        <button onClick={() => setShowForm((v) => !v)}>{showForm ? "Cancel" : "+ New connector"}</button>
+        <div className="row" style={{ gap: 8 }}>
+          {data && data.length > 0 && (
+            <button className="danger" onClick={() => { if (confirm("Clear all connectors?")) removeAll.mutate(); }} disabled={removeAll.isPending}>
+              {removeAll.isPending ? "Clearing..." : "Clear all"}
+            </button>
+          )}
+          <button onClick={() => setShowForm((v) => !v)}>{showForm ? "Cancel" : "+ New connector"}</button>
+        </div>
       </div>
       <p className="page-intro">
         Register the APIs agents use to act on the outside world — a market energy purchase API, a SCADA API, an
@@ -118,6 +192,32 @@ export default function ConnectorStudio() {
         straight to the secrets vault and are never shown again. Activation requires a different user than the
         one who created it (maker-checker).
       </p>
+
+      <div className="card" style={{ marginBottom: 16, border: "1px dashed #3a4256", padding: "12px 16px" }}>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+          <div>
+            <strong>Direct Dataset File Ingestion (Cloud Storage Accelerated)</strong>
+            <p className="muted" style={{ margin: "2px 0 0", fontSize: 13 }}>
+              Upload local CSV, JSON, or Excel datasets directly. Files of any size (including the 80MB reference customer tariff) stream seamlessly via direct cloud storage upload without HTTP size limits.
+            </p>
+          </div>
+          <div>
+            <label className="button" style={{ display: "inline-block", cursor: uploading ? "wait" : "pointer", margin: 0 }}>
+              {uploading ? (uploadProgress || "Uploading...") : "📁 Upload dataset file(s)"}
+              <input
+                type="file"
+                multiple
+                accept=".csv,.json,.xlsx,.xlsm"
+                onChange={handleFileUpload}
+                disabled={uploading}
+                style={{ display: "none" }}
+              />
+            </label>
+          </div>
+        </div>
+        {uploadProgress && <div style={{ fontSize: 12, marginTop: 8, color: "#60a5fa" }}>{uploadProgress}</div>}
+      </div>
+
       {error && <div className="error-banner">{error}</div>}
       {ingestMessage && <div className="evidence-box"><div className="finding">{ingestMessage}</div></div>}
       {showForm && (
@@ -220,6 +320,7 @@ export default function ConnectorStudio() {
                   {c.status !== "disabled" && (
                     <button className="danger" onClick={() => disable.mutate(c.id)} disabled={disable.isPending}>Disable</button>
                   )}
+                  <button className="secondary" style={{ color: "var(--red)" }} onClick={() => { if (confirm("Delete this connector?")) remove.mutate(c.id); }} disabled={remove.isPending}>Delete</button>
                 </td>
               </tr>
             ))}

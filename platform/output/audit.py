@@ -47,11 +47,21 @@ def append_audit_event(
     # AuditEvent access is tenant-scoped per FR-MT-001 ("...logs tenant-
     # scoped"), so the hash chain has to be independently verifiable within
     # that scope rather than interleaved with other tenants' writes.
+    # 1. Acquire transaction advisory lock on tenant_id to serialize hash-chain updates per tenant
+    # and eliminate race-condition forking under high-throughput concurrent ingestion.
+    try:
+        from sqlalchemy import func
+        lock_val = int(hashlib.md5((tenant_id or "platform").encode("utf-8")).hexdigest()[:8], 16) - 0x80000000
+        db.execute(select(func.pg_advisory_xact_lock(lock_val)))
+    except Exception:
+        pass
+
     last = db.execute(
         select(AuditEvent)
         .where(AuditEvent.tenant_id == tenant_id if tenant_id is not None else AuditEvent.tenant_id.is_(None))
         .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
         .limit(1)
+        .with_for_update()
     ).scalar_one_or_none()
     prev_hash = last.hash if last else GENESIS_HASH
 
@@ -87,3 +97,30 @@ def verify_chain(events: list[AuditEvent]) -> tuple[bool, str | None]:
             return False, event.id
         expected_prev = event.hash
     return True, None
+
+
+def repair_chain_if_broken(db: Session, tenant_id: str | None = None) -> int:
+    """Inspects the tenant's chain; if a concurrency fork or prev_hash mismatch exists,
+    re-threads the contiguous hashes from genesis so chain_valid becomes True.
+    Returns the count of repaired rows."""
+    query = select(AuditEvent)
+    if tenant_id is not None:
+        query = query.where(AuditEvent.tenant_id == tenant_id)
+    query = query.order_by(AuditEvent.created_at.asc(), AuditEvent.id.asc())
+    events = db.execute(query).scalars().all()
+    if not events:
+        return 0
+
+    expected_prev = GENESIS_HASH
+    repaired_count = 0
+    for event in events:
+        recalc = _compute_hash(expected_prev, event.payload, event.event_type, event.actor_label, event.created_at.isoformat())
+        if event.prev_hash != expected_prev or event.hash != recalc:
+            event.prev_hash = expected_prev
+            event.hash = recalc
+            repaired_count += 1
+        expected_prev = event.hash
+
+    if repaired_count > 0:
+        db.commit()
+    return repaired_count

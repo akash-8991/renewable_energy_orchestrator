@@ -53,6 +53,7 @@ _NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 # label -> (MODEL_PROVIDER value, .env key for the API key, default model)
 PROVIDERS: dict[str, tuple[str, str | None, str | None]] = {
     "OpenRouter — one key, many models (recommended)": ("openrouter", "OPENROUTER_API_KEY", "openai/gpt-4o-mini"),
+    "Google Gemini": ("gemini", "GEMINI_API_KEY", "gemini-2.5-flash"),
     "Anthropic (Claude)": ("anthropic", "ANTHROPIC_API_KEY", "claude-sonnet-5"),
     "OpenAI": ("openai", "OPENAI_API_KEY", "gpt-4o"),
     "Skip — free demo mode (deterministic mock, no real AI reasoning)": ("mock", None, None),
@@ -60,6 +61,7 @@ PROVIDERS: dict[str, tuple[str, str | None, str | None]] = {
 
 MODEL_VAR_FOR_PROVIDER = {
     "openrouter": "OPENROUTER_MODEL",
+    "gemini": "GEMINI_MODEL",
     "anthropic": "ANTHROPIC_MODEL",
     "openai": "OPENAI_MODEL",
 }

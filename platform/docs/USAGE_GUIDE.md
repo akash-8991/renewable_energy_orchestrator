@@ -415,12 +415,13 @@ telemetry, not commanding it), that's a much smaller, safer ask — point an `io
 
 The agent layer (9 specialist LLM agents that explain and prepare evidence — never make the actual
 decision, see the non-negotiable architecture note in `docs/ARCHITECTURE.md`) needs a model
-provider. Four are supported, selected by `MODEL_PROVIDER`:
+provider. Five are supported, selected by `MODEL_PROVIDER`:
 
 | `MODEL_PROVIDER` | Also set | Notes |
 |---|---|---|
 | `mock` (default) | — | Zero-cost, deterministic, schema-valid but zero real reasoning. What runs with no key configured. |
 | `openrouter` (recommended) | `OPENROUTER_API_KEY`, optionally `OPENROUTER_MODEL` (default `openai/gpt-4o-mini`) | One key in front of many providers/models — get one at https://openrouter.ai/settings/keys |
+| `gemini` | `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), optionally `GEMINI_MODEL` (default `gemini-2.5-flash`) | Direct Google Gemini API via OpenAI-compatible endpoint |
 | `anthropic` | `ANTHROPIC_API_KEY`, optionally `ANTHROPIC_MODEL` | Direct Anthropic API |
 | `openai` | `OPENAI_API_KEY`, optionally `OPENAI_MODEL` | Direct OpenAI API |
 

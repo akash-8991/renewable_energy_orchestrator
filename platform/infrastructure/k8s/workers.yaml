@@ -1,0 +1,128 @@
+# Continuous background worker deployments for REO on Kubernetes
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: optimizer-worker
+  namespace: reo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: optimizer-worker
+  template:
+    metadata:
+      labels:
+        app: optimizer-worker
+    spec:
+      serviceAccountName: reo-sa
+      containers:
+      - name: optimizer-worker
+        image: asia-south1-docker.pkg.dev/PROJECT_ID/reo-services/optimizer-worker:latest
+        envFrom:
+        - configMapRef:
+            name: reo-config
+        - secretRef:
+            name: reo-secrets
+        resources:
+          requests:
+            cpu: "1"
+            memory: "2Gi"
+          limits:
+            cpu: "2"
+            memory: "4Gi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-worker
+  namespace: reo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: agent-worker
+  template:
+    metadata:
+      labels:
+        app: agent-worker
+    spec:
+      serviceAccountName: reo-sa
+      containers:
+      - name: agent-worker
+        image: asia-south1-docker.pkg.dev/PROJECT_ID/reo-services/agent-worker:latest
+        envFrom:
+        - configMapRef:
+            name: reo-config
+        - secretRef:
+            name: reo-secrets
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "2"
+            memory: "2Gi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: export-worker
+  namespace: reo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: export-worker
+  template:
+    metadata:
+      labels:
+        app: export-worker
+    spec:
+      serviceAccountName: reo-sa
+      containers:
+      - name: export-worker
+        image: asia-south1-docker.pkg.dev/PROJECT_ID/reo-services/export-worker:latest
+        envFrom:
+        - configMapRef:
+            name: reo-config
+        - secretRef:
+            name: reo-secrets
+        resources:
+          requests:
+            cpu: "200m"
+            memory: "256Mi"
+          limits:
+            cpu: "1"
+            memory: "1Gi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edge-simulator
+  namespace: reo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: edge-simulator
+  template:
+    metadata:
+      labels:
+        app: edge-simulator
+    spec:
+      serviceAccountName: reo-sa
+      containers:
+      - name: edge-simulator
+        image: asia-south1-docker.pkg.dev/PROJECT_ID/reo-services/edge-simulator:latest
+        envFrom:
+        - configMapRef:
+            name: reo-config
+        - secretRef:
+            name: reo-secrets
+        resources:
+          requests:
+            cpu: "200m"
+            memory: "256Mi"
+          limits:
+            cpu: "1"
+            memory: "512Mi"

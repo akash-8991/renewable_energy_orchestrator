@@ -1,0 +1,2383 @@
+{
+  "dataset": "Odisha Statement 1 (TPCODL 11 kV Feeder Load Survey)",
+  "trained_at": "2026-12-20T05:15:42.555862+00:00",
+  "duration_seconds": 378.6,
+  "preprocessing_audit": {
+    "total_train_rows": 34993825,
+    "null_target_rows": 0,
+    "negative_target_rows": 0,
+    "meter_off_outage_rows_excluded_from_train": 546710,
+    "meter_off_outage_pct": 1.56,
+    "outlier_rows_winsorized": 16582,
+    "outlier_winsorized_pct": 0.05,
+    "outlier_method": "Per-feeder upper winsorization at max(P99.5, Q75 + 3.0*IQR)",
+    "global_feeder_mean_kwh": 1.0407,
+    "multicollinearity": {
+      "candidate_count": 30,
+      "selected_count": 21,
+      "dropped_count": 9,
+      "corr_threshold": 0.9,
+      "vif_threshold": 10.0,
+      "max_vif_before": 1321.16,
+      "max_vif_after": 9.73,
+      "dropped_features": [
+        {
+          "feature": "feeder_hour_wk_mean",
+          "reason": "|r|=0.999 with feeder_slot_mean"
+        },
+        {
+          "feature": "hour",
+          "reason": "|r|=0.999 with slot_of_day"
+        },
+        {
+          "feature": "month",
+          "reason": "|r|=0.997 with day_of_year"
+        },
+        {
+          "feature": "feeder_p90",
+          "reason": "|r|=0.988 with feeder_mean"
+        },
+        {
+          "feature": "feeder_recent_mean",
+          "reason": "|r|=0.987 with expected_baseline_kwh"
+        },
+        {
+          "feature": "feeder_slot_mean",
+          "reason": "|r|=0.984 with feeder_mean"
+        },
+        {
+          "feature": "hour_wk_shape_ratio",
+          "reason": "|r|=0.979 with slot_shape_ratio"
+        },
+        {
+          "feature": "feeder_mean",
+          "reason": "|r|=0.956 with expected_baseline_kwh"
+        },
+        {
+          "feature": "feeder_std",
+          "reason": "|r|=0.922 with expected_baseline_kwh"
+        }
+      ],
+      "selected_vifs": {
+        "slot_of_day": 6.91,
+        "day_of_week": 2.67,
+        "is_weekend": 2.7,
+        "is_holiday": 1.03,
+        "is_evening_peak": 5.93,
+        "is_morning_peak": 3.19,
+        "day_of_year": 2.63,
+        "season_id": 2.21,
+        "sin_h1": 9.73,
+        "cos_h1": 2.04,
+        "sin_h2": 4.28,
+        "cos_h2": 1.63,
+        "sin_h3": 1.99,
+        "cos_h3": 2.2,
+        "sin_doy1": 3.68,
+        "cos_doy1": 1.34,
+        "multiplying_factor": 1.31,
+        "feeder_cv": 1.04,
+        "recent_ratio": 1.14,
+        "slot_shape_ratio": 1.26,
+        "expected_baseline_kwh": 1.36
+      }
+    },
+    "final_lgbm_features": [
+      "slot_of_day",
+      "day_of_week",
+      "is_weekend",
+      "is_holiday",
+      "is_evening_peak",
+      "is_morning_peak",
+      "day_of_year",
+      "season_id",
+      "sin_h1",
+      "cos_h1",
+      "sin_h2",
+      "cos_h2",
+      "sin_h3",
+      "cos_h3",
+      "sin_doy1",
+      "cos_doy1",
+      "multiplying_factor",
+      "feeder_cv",
+      "recent_ratio",
+      "slot_shape_ratio",
+      "expected_baseline_kwh",
+      "circle_id",
+      "division_id"
+    ],
+    "final_ridge_features": [
+      "slot_of_day",
+      "day_of_week",
+      "is_weekend",
+      "is_holiday",
+      "is_evening_peak",
+      "is_morning_peak",
+      "day_of_year",
+      "season_id",
+      "sin_h1",
+      "cos_h1",
+      "sin_h2",
+      "cos_h2",
+      "sin_h3",
+      "cos_h3",
+      "sin_doy1",
+      "cos_doy1",
+      "multiplying_factor",
+      "feeder_cv",
+      "recent_ratio",
+      "slot_shape_ratio",
+      "expected_baseline_kwh"
+    ],
+    "final_refit_on_train_plus_val": true,
+    "refit_rows": 5363934
+  },
+  "splits": {
+    "train_period": "2025-10 to 2026-07",
+    "train_rows_sampled": 4134785,
+    "train_rows_total": 34993825,
+    "val_period": "2026-08 to 2026-09",
+    "val_rows": 6256488,
+    "test_period": "2026-10 (targets withheld)",
+    "test_rows": 3771493,
+    "n_feeders": 1375
+  },
+  "primary_model": "lgbm-l1-127",
+  "models": {
+    "lightgbm": {
+      "label": "LightGBM (lgbm-l1-127, refitted)",
+      "wape_pct": 22.65,
+      "mpe_pct": -5.82,
+      "raw_mpe_pct": -8.76,
+      "weighted_mpe_pct": 0.59,
+      "mae_kwh": 0.2542,
+      "rmse_kwh": 0.6376,
+      "n_rows": 6256488,
+      "peak_wape_pct": 20.86,
+      "peak_mpe_pct": -3.31,
+      "improvement_vs_baseline_pct": 10.83,
+      "improvement_vs_ridge_pct": 28.5
+    },
+    "ridge": {
+      "label": "Ridge Regression (alpha=0.1, VIF-pruned)",
+      "wape_pct": 31.68,
+      "mpe_pct": -19.71,
+      "raw_mpe_pct": -24.2,
+      "weighted_mpe_pct": 0.57,
+      "mae_kwh": 0.3555,
+      "rmse_kwh": 0.9057,
+      "n_rows": 6256488,
+      "peak_wape_pct": 29.92,
+      "peak_mpe_pct": -16.44,
+      "improvement_vs_baseline_pct": -24.72
+    },
+    "baseline_stlw": {
+      "label": "Same-Time-Last-Week (Baseline)",
+      "wape_pct": 25.4,
+      "mpe_pct": -1.83,
+      "raw_mpe_pct": -4.94,
+      "weighted_mpe_pct": 0.24,
+      "mae_kwh": 0.2851,
+      "rmse_kwh": 0.7876,
+      "n_rows": 6256488,
+      "peak_wape_pct": 22.54,
+      "peak_mpe_pct": -1.6,
+      "improvement_vs_baseline_pct": 0.0
+    }
+  },
+  "tuning_trials": [
+    {
+      "name": "lgbm-l1-63",
+      "objective": "regression_l1",
+      "num_leaves": 63,
+      "learning_rate": 0.08,
+      "min_child_samples": 120,
+      "reg_lambda": 5.0,
+      "best_iteration": 57,
+      "wape_pct": 22.7,
+      "mpe_pct": -5.75,
+      "raw_mpe_pct": -8.76,
+      "weighted_mpe_pct": -0.37,
+      "mae_kwh": 0.2547,
+      "rmse_kwh": 0.6466,
+      "n_rows": 6256488
+    },
+    {
+      "name": "lgbm-l1-127",
+      "objective": "regression_l1",
+      "num_leaves": 127,
+      "learning_rate": 0.06,
+      "min_child_samples": 150,
+      "reg_lambda": 10.0,
+      "best_iteration": 65,
+      "wape_pct": 22.65,
+      "mpe_pct": -5.82,
+      "raw_mpe_pct": -8.76,
+      "weighted_mpe_pct": 0.59,
+      "mae_kwh": 0.2542,
+      "rmse_kwh": 0.6376,
+      "n_rows": 6256488
+    },
+    {
+      "name": "lgbm-huber-95",
+      "objective": "huber",
+      "num_leaves": 95,
+      "learning_rate": 0.07,
+      "min_child_samples": 120,
+      "reg_lambda": 5.0,
+      "best_iteration": 160,
+      "wape_pct": 23.84,
+      "mpe_pct": -6.83,
+      "raw_mpe_pct": -10.5,
+      "weighted_mpe_pct": -0.91,
+      "mae_kwh": 0.2675,
+      "rmse_kwh": 0.6665,
+      "n_rows": 6256488
+    },
+    {
+      "name": "lgbm-huber-159",
+      "objective": "huber",
+      "num_leaves": 159,
+      "learning_rate": 0.05,
+      "min_child_samples": 200,
+      "reg_lambda": 15.0,
+      "best_iteration": 245,
+      "wape_pct": 23.76,
+      "mpe_pct": -5.33,
+      "raw_mpe_pct": -8.95,
+      "weighted_mpe_pct": -0.3,
+      "mae_kwh": 0.2667,
+      "rmse_kwh": 0.6694,
+      "n_rows": 6256488
+    },
+    {
+      "name": "lgbm-l2-95",
+      "objective": "regression",
+      "num_leaves": 95,
+      "learning_rate": 0.06,
+      "min_child_samples": 150,
+      "reg_lambda": 10.0,
+      "best_iteration": 76,
+      "wape_pct": 24.97,
+      "mpe_pct": -9.63,
+      "raw_mpe_pct": -13.11,
+      "weighted_mpe_pct": -1.93,
+      "mae_kwh": 0.2802,
+      "rmse_kwh": 0.775,
+      "n_rows": 6256488
+    }
+  ],
+  "ridge_tuning_trials": [
+    {
+      "alpha": 0.1,
+      "wape_pct": 31.68,
+      "mpe_pct": -19.71,
+      "raw_mpe_pct": -24.2,
+      "weighted_mpe_pct": 0.57,
+      "mae_kwh": 0.3555,
+      "rmse_kwh": 0.9057,
+      "n_rows": 6256488
+    },
+    {
+      "alpha": 1.0,
+      "wape_pct": 31.68,
+      "mpe_pct": -19.71,
+      "raw_mpe_pct": -24.2,
+      "weighted_mpe_pct": 0.57,
+      "mae_kwh": 0.3555,
+      "rmse_kwh": 0.9057,
+      "n_rows": 6256488
+    },
+    {
+      "alpha": 10.0,
+      "wape_pct": 31.68,
+      "mpe_pct": -19.71,
+      "raw_mpe_pct": -24.21,
+      "weighted_mpe_pct": 0.57,
+      "mae_kwh": 0.3555,
+      "rmse_kwh": 0.9057,
+      "n_rows": 6256488
+    },
+    {
+      "alpha": 50.0,
+      "wape_pct": 31.68,
+      "mpe_pct": -19.71,
+      "raw_mpe_pct": -24.21,
+      "weighted_mpe_pct": 0.57,
+      "mae_kwh": 0.3555,
+      "rmse_kwh": 0.9057,
+      "n_rows": 6256488
+    },
+    {
+      "alpha": 200.0,
+      "wape_pct": 31.68,
+      "mpe_pct": -19.72,
+      "raw_mpe_pct": -24.21,
+      "weighted_mpe_pct": 0.57,
+      "mae_kwh": 0.3555,
+      "rmse_kwh": 0.9057,
+      "n_rows": 6256488
+    },
+    {
+      "alpha": 1000.0,
+      "wape_pct": 31.68,
+      "mpe_pct": -19.75,
+      "raw_mpe_pct": -24.24,
+      "weighted_mpe_pct": 0.57,
+      "mae_kwh": 0.3556,
+      "rmse_kwh": 0.9056,
+      "n_rows": 6256488
+    }
+  ],
+  "circle_breakdown": [
+    {
+      "circle": "BBSR-01",
+      "feeders": 368,
+      "wape_pct": 20.07,
+      "mpe_pct": -4.68,
+      "raw_mpe_pct": -6.03,
+      "weighted_mpe_pct": 2.53,
+      "mae_kwh": 0.1799,
+      "rmse_kwh": 0.4579,
+      "n_rows": 1979930
+    },
+    {
+      "circle": "PARADEEP",
+      "feeders": 195,
+      "wape_pct": 20.26,
+      "mpe_pct": -2.91,
+      "raw_mpe_pct": -5.03,
+      "weighted_mpe_pct": 1.39,
+      "mae_kwh": 0.2408,
+      "rmse_kwh": 0.5661,
+      "n_rows": 508436
+    },
+    {
+      "circle": "CUTTACK",
+      "feeders": 284,
+      "wape_pct": 22.81,
+      "mpe_pct": -4.92,
+      "raw_mpe_pct": -7.67,
+      "weighted_mpe_pct": 0.86,
+      "mae_kwh": 0.3188,
+      "rmse_kwh": 0.8172,
+      "n_rows": 1449647
+    },
+    {
+      "circle": "BBSR-02",
+      "feeders": 281,
+      "wape_pct": 24.2,
+      "mpe_pct": -6.26,
+      "raw_mpe_pct": -11.15,
+      "weighted_mpe_pct": -0.71,
+      "mae_kwh": 0.2532,
+      "rmse_kwh": 0.599,
+      "n_rows": 1424966
+    },
+    {
+      "circle": "DHENKANAL",
+      "feeders": 247,
+      "wape_pct": 25.62,
+      "mpe_pct": -10.83,
+      "raw_mpe_pct": -15.04,
+      "weighted_mpe_pct": -1.65,
+      "mae_kwh": 0.3232,
+      "rmse_kwh": 0.7377,
+      "n_rows": 893509
+    }
+  ],
+  "feature_importance": [
+    {
+      "feature": "expected_baseline_kwh",
+      "gain_pct": 71.52
+    },
+    {
+      "feature": "cos_doy1",
+      "gain_pct": 7.17
+    },
+    {
+      "feature": "recent_ratio",
+      "gain_pct": 4.74
+    },
+    {
+      "feature": "day_of_year",
+      "gain_pct": 2.8
+    },
+    {
+      "feature": "multiplying_factor",
+      "gain_pct": 2.05
+    },
+    {
+      "feature": "feeder_cv",
+      "gain_pct": 1.97
+    },
+    {
+      "feature": "division_id",
+      "gain_pct": 1.9
+    },
+    {
+      "feature": "sin_doy1",
+      "gain_pct": 1.7
+    },
+    {
+      "feature": "cos_h1",
+      "gain_pct": 1.18
+    },
+    {
+      "feature": "sin_h2",
+      "gain_pct": 1.16
+    }
+  ],
+  "hourly_profiles": {
+    "weekday": [
+      0.9205,
+      0.8756,
+      0.8438,
+      0.8205,
+      0.8082,
+      0.7903,
+      0.7875,
+      0.821,
+      0.8341,
+      0.8394,
+      0.8449,
+      0.8656,
+      0.8828,
+      0.8808,
+      0.8828,
+      0.8772,
+      0.832,
+      0.8161,
+      0.8918,
+      0.9803,
+      0.9929,
+      0.9965,
+      0.9999,
+      0.9725
+    ],
+    "weekend": [
+      0.9208,
+      0.8768,
+      0.845,
+      0.8217,
+      0.8093,
+      0.7909,
+      0.7877,
+      0.8207,
+      0.8337,
+      0.8389,
+      0.8438,
+      0.8642,
+      0.8814,
+      0.8797,
+      0.8816,
+      0.8757,
+      0.8305,
+      0.814,
+      0.89,
+      0.98,
+      0.993,
+      0.9968,
+      1.0003,
+      0.9728
+    ],
+    "q10_rel": [
+      -0.245,
+      -0.2644,
+      -0.2732,
+      -0.2792,
+      -0.2847,
+      -0.2919,
+      -0.331,
+      -0.3564,
+      -0.3771,
+      -0.4551,
+      -0.5761,
+      -0.6952,
+      -0.6477,
+      -0.554,
+      -0.4674,
+      -0.4531,
+      -0.5113,
+      -0.503,
+      -0.3988,
+      -0.2989,
+      -0.2637,
+      -0.2436,
+      -0.2333,
+      -0.2346
+    ],
+    "q90_rel": [
+      0.307,
+      0.2886,
+      0.288,
+      0.2846,
+      0.2733,
+      0.2644,
+      0.2238,
+      0.1988,
+      0.203,
+      0.2268,
+      0.2511,
+      0.2618,
+      0.2678,
+      0.2856,
+      0.3239,
+      0.3363,
+      0.3134,
+      0.2845,
+      0.289,
+      0.2782,
+      0.275,
+      0.2994,
+      0.3373,
+      0.3445
+    ]
+  },
+  "val_chart_series": [
+    {
+      "timestamp": "2026-08-24T00:00:00",
+      "actual_kw": 5391.8,
+      "forecast_lgbm_kw": 5732.3,
+      "forecast_ridge_kw": 5700.3,
+      "baseline_stlw_kw": 5267.7
+    },
+    {
+      "timestamp": "2026-08-24T01:00:00",
+      "actual_kw": 5166.2,
+      "forecast_lgbm_kw": 5438.3,
+      "forecast_ridge_kw": 5426.8,
+      "baseline_stlw_kw": 4942.2
+    },
+    {
+      "timestamp": "2026-08-24T02:00:00",
+      "actual_kw": 5018.2,
+      "forecast_lgbm_kw": 5234.1,
+      "forecast_ridge_kw": 5265.1,
+      "baseline_stlw_kw": 4720.6
+    },
+    {
+      "timestamp": "2026-08-24T03:00:00",
+      "actual_kw": 4814.1,
+      "forecast_lgbm_kw": 5089.7,
+      "forecast_ridge_kw": 5128.9,
+      "baseline_stlw_kw": 4664.0
+    },
+    {
+      "timestamp": "2026-08-24T04:00:00",
+      "actual_kw": 4742.5,
+      "forecast_lgbm_kw": 5013.5,
+      "forecast_ridge_kw": 5054.1,
+      "baseline_stlw_kw": 4583.5
+    },
+    {
+      "timestamp": "2026-08-24T05:00:00",
+      "actual_kw": 4652.9,
+      "forecast_lgbm_kw": 4892.7,
+      "forecast_ridge_kw": 5013.0,
+      "baseline_stlw_kw": 4567.3
+    },
+    {
+      "timestamp": "2026-08-24T06:00:00",
+      "actual_kw": 4569.9,
+      "forecast_lgbm_kw": 4851.2,
+      "forecast_ridge_kw": 5081.7,
+      "baseline_stlw_kw": 4527.1
+    },
+    {
+      "timestamp": "2026-08-24T07:00:00",
+      "actual_kw": 4845.8,
+      "forecast_lgbm_kw": 5054.5,
+      "forecast_ridge_kw": 5365.0,
+      "baseline_stlw_kw": 4699.3
+    },
+    {
+      "timestamp": "2026-08-24T08:00:00",
+      "actual_kw": 4973.6,
+      "forecast_lgbm_kw": 5135.6,
+      "forecast_ridge_kw": 5465.8,
+      "baseline_stlw_kw": 4788.1
+    },
+    {
+      "timestamp": "2026-08-24T09:00:00",
+      "actual_kw": 4985.3,
+      "forecast_lgbm_kw": 5163.0,
+      "forecast_ridge_kw": 5474.1,
+      "baseline_stlw_kw": 4752.4
+    },
+    {
+      "timestamp": "2026-08-24T10:00:00",
+      "actual_kw": 4937.0,
+      "forecast_lgbm_kw": 5189.1,
+      "forecast_ridge_kw": 5478.3,
+      "baseline_stlw_kw": 4747.6
+    },
+    {
+      "timestamp": "2026-08-24T11:00:00",
+      "actual_kw": 4942.1,
+      "forecast_lgbm_kw": 5299.5,
+      "forecast_ridge_kw": 5572.4,
+      "baseline_stlw_kw": 4741.0
+    },
+    {
+      "timestamp": "2026-08-24T12:00:00",
+      "actual_kw": 4949.7,
+      "forecast_lgbm_kw": 5405.3,
+      "forecast_ridge_kw": 5662.3,
+      "baseline_stlw_kw": 4682.7
+    },
+    {
+      "timestamp": "2026-08-24T13:00:00",
+      "actual_kw": 4859.0,
+      "forecast_lgbm_kw": 5400.7,
+      "forecast_ridge_kw": 5643.3,
+      "baseline_stlw_kw": 4538.6
+    },
+    {
+      "timestamp": "2026-08-24T14:00:00",
+      "actual_kw": 5061.9,
+      "forecast_lgbm_kw": 5423.0,
+      "forecast_ridge_kw": 5683.3,
+      "baseline_stlw_kw": 4516.9
+    },
+    {
+      "timestamp": "2026-08-24T15:00:00",
+      "actual_kw": 4987.9,
+      "forecast_lgbm_kw": 5396.1,
+      "forecast_ridge_kw": 5680.2,
+      "baseline_stlw_kw": 4426.3
+    },
+    {
+      "timestamp": "2026-08-24T16:00:00",
+      "actual_kw": 4762.7,
+      "forecast_lgbm_kw": 5118.4,
+      "forecast_ridge_kw": 5376.2,
+      "baseline_stlw_kw": 4304.2
+    },
+    {
+      "timestamp": "2026-08-24T17:00:00",
+      "actual_kw": 4709.0,
+      "forecast_lgbm_kw": 5002.4,
+      "forecast_ridge_kw": 5245.4,
+      "baseline_stlw_kw": 4423.1
+    },
+    {
+      "timestamp": "2026-08-24T18:00:00",
+      "actual_kw": 5376.9,
+      "forecast_lgbm_kw": 5483.6,
+      "forecast_ridge_kw": 5680.9,
+      "baseline_stlw_kw": 5062.2
+    },
+    {
+      "timestamp": "2026-08-24T19:00:00",
+      "actual_kw": 6153.5,
+      "forecast_lgbm_kw": 6081.7,
+      "forecast_ridge_kw": 6207.0,
+      "baseline_stlw_kw": 5695.0
+    },
+    {
+      "timestamp": "2026-08-24T20:00:00",
+      "actual_kw": 6242.9,
+      "forecast_lgbm_kw": 6170.6,
+      "forecast_ridge_kw": 6236.5,
+      "baseline_stlw_kw": 5673.7
+    },
+    {
+      "timestamp": "2026-08-24T21:00:00",
+      "actual_kw": 6365.5,
+      "forecast_lgbm_kw": 6197.1,
+      "forecast_ridge_kw": 6212.6,
+      "baseline_stlw_kw": 5593.8
+    },
+    {
+      "timestamp": "2026-08-24T22:00:00",
+      "actual_kw": 6425.3,
+      "forecast_lgbm_kw": 6216.9,
+      "forecast_ridge_kw": 6271.9,
+      "baseline_stlw_kw": 5539.3
+    },
+    {
+      "timestamp": "2026-08-24T23:00:00",
+      "actual_kw": 6248.0,
+      "forecast_lgbm_kw": 6038.3,
+      "forecast_ridge_kw": 6049.3,
+      "baseline_stlw_kw": 5231.2
+    },
+    {
+      "timestamp": "2026-08-25T00:00:00",
+      "actual_kw": 5850.3,
+      "forecast_lgbm_kw": 5756.1,
+      "forecast_ridge_kw": 5692.4,
+      "baseline_stlw_kw": 5154.6
+    },
+    {
+      "timestamp": "2026-08-25T01:00:00",
+      "actual_kw": 5531.3,
+      "forecast_lgbm_kw": 5489.8,
+      "forecast_ridge_kw": 5445.4,
+      "baseline_stlw_kw": 4948.2
+    },
+    {
+      "timestamp": "2026-08-25T02:00:00",
+      "actual_kw": 5340.6,
+      "forecast_lgbm_kw": 5283.5,
+      "forecast_ridge_kw": 5282.9,
+      "baseline_stlw_kw": 4760.4
+    },
+    {
+      "timestamp": "2026-08-25T03:00:00",
+      "actual_kw": 5154.1,
+      "forecast_lgbm_kw": 5137.7,
+      "forecast_ridge_kw": 5145.9,
+      "baseline_stlw_kw": 4635.3
+    },
+    {
+      "timestamp": "2026-08-25T04:00:00",
+      "actual_kw": 5101.6,
+      "forecast_lgbm_kw": 5061.9,
+      "forecast_ridge_kw": 5070.8,
+      "baseline_stlw_kw": 4576.7
+    },
+    {
+      "timestamp": "2026-08-25T05:00:00",
+      "actual_kw": 5042.7,
+      "forecast_lgbm_kw": 4939.8,
+      "forecast_ridge_kw": 5029.1,
+      "baseline_stlw_kw": 4523.8
+    },
+    {
+      "timestamp": "2026-08-25T06:00:00",
+      "actual_kw": 4917.5,
+      "forecast_lgbm_kw": 4899.1,
+      "forecast_ridge_kw": 5098.8,
+      "baseline_stlw_kw": 4528.4
+    },
+    {
+      "timestamp": "2026-08-25T07:00:00",
+      "actual_kw": 5157.7,
+      "forecast_lgbm_kw": 5101.8,
+      "forecast_ridge_kw": 5383.2,
+      "baseline_stlw_kw": 4733.8
+    },
+    {
+      "timestamp": "2026-08-25T08:00:00",
+      "actual_kw": 5305.4,
+      "forecast_lgbm_kw": 5182.2,
+      "forecast_ridge_kw": 5483.0,
+      "baseline_stlw_kw": 4776.5
+    },
+    {
+      "timestamp": "2026-08-25T09:00:00",
+      "actual_kw": 5102.1,
+      "forecast_lgbm_kw": 5209.9,
+      "forecast_ridge_kw": 5490.7,
+      "baseline_stlw_kw": 4730.1
+    },
+    {
+      "timestamp": "2026-08-25T10:00:00",
+      "actual_kw": 4954.0,
+      "forecast_lgbm_kw": 5234.0,
+      "forecast_ridge_kw": 5492.4,
+      "baseline_stlw_kw": 4557.3
+    },
+    {
+      "timestamp": "2026-08-25T11:00:00",
+      "actual_kw": 4879.4,
+      "forecast_lgbm_kw": 5345.0,
+      "forecast_ridge_kw": 5585.3,
+      "baseline_stlw_kw": 4527.7
+    },
+    {
+      "timestamp": "2026-08-25T12:00:00",
+      "actual_kw": 5044.2,
+      "forecast_lgbm_kw": 5450.6,
+      "forecast_ridge_kw": 5674.4,
+      "baseline_stlw_kw": 4553.1
+    },
+    {
+      "timestamp": "2026-08-25T13:00:00",
+      "actual_kw": 5149.3,
+      "forecast_lgbm_kw": 5447.9,
+      "forecast_ridge_kw": 5657.4,
+      "baseline_stlw_kw": 4438.1
+    },
+    {
+      "timestamp": "2026-08-25T14:00:00",
+      "actual_kw": 5446.5,
+      "forecast_lgbm_kw": 5470.3,
+      "forecast_ridge_kw": 5698.5,
+      "baseline_stlw_kw": 4526.3
+    },
+    {
+      "timestamp": "2026-08-25T15:00:00",
+      "actual_kw": 5601.2,
+      "forecast_lgbm_kw": 5443.1,
+      "forecast_ridge_kw": 5693.8,
+      "baseline_stlw_kw": 4426.2
+    },
+    {
+      "timestamp": "2026-08-25T16:00:00",
+      "actual_kw": 5194.0,
+      "forecast_lgbm_kw": 5162.4,
+      "forecast_ridge_kw": 5386.5,
+      "baseline_stlw_kw": 4369.4
+    },
+    {
+      "timestamp": "2026-08-25T17:00:00",
+      "actual_kw": 4877.8,
+      "forecast_lgbm_kw": 5044.9,
+      "forecast_ridge_kw": 5254.9,
+      "baseline_stlw_kw": 4404.8
+    },
+    {
+      "timestamp": "2026-08-25T18:00:00",
+      "actual_kw": 5716.3,
+      "forecast_lgbm_kw": 5532.9,
+      "forecast_ridge_kw": 5699.2,
+      "baseline_stlw_kw": 5047.1
+    },
+    {
+      "timestamp": "2026-08-25T19:00:00",
+      "actual_kw": 6652.9,
+      "forecast_lgbm_kw": 6137.1,
+      "forecast_ridge_kw": 6232.3,
+      "baseline_stlw_kw": 5935.0
+    },
+    {
+      "timestamp": "2026-08-25T20:00:00",
+      "actual_kw": 6716.4,
+      "forecast_lgbm_kw": 6226.5,
+      "forecast_ridge_kw": 6261.5,
+      "baseline_stlw_kw": 6004.0
+    },
+    {
+      "timestamp": "2026-08-25T21:00:00",
+      "actual_kw": 6875.5,
+      "forecast_lgbm_kw": 6255.5,
+      "forecast_ridge_kw": 6237.7,
+      "baseline_stlw_kw": 6027.4
+    },
+    {
+      "timestamp": "2026-08-25T22:00:00",
+      "actual_kw": 7013.8,
+      "forecast_lgbm_kw": 6275.1,
+      "forecast_ridge_kw": 6298.1,
+      "baseline_stlw_kw": 5963.3
+    },
+    {
+      "timestamp": "2026-08-25T23:00:00",
+      "actual_kw": 6777.5,
+      "forecast_lgbm_kw": 6094.2,
+      "forecast_ridge_kw": 6072.7,
+      "baseline_stlw_kw": 5736.6
+    },
+    {
+      "timestamp": "2026-08-26T00:00:00",
+      "actual_kw": 6343.4,
+      "forecast_lgbm_kw": 5771.8,
+      "forecast_ridge_kw": 5684.1,
+      "baseline_stlw_kw": 5395.4
+    },
+    {
+      "timestamp": "2026-08-26T01:00:00",
+      "actual_kw": 6029.1,
+      "forecast_lgbm_kw": 5493.3,
+      "forecast_ridge_kw": 5427.0,
+      "baseline_stlw_kw": 5119.2
+    },
+    {
+      "timestamp": "2026-08-26T02:00:00",
+      "actual_kw": 5848.4,
+      "forecast_lgbm_kw": 5286.8,
+      "forecast_ridge_kw": 5264.5,
+      "baseline_stlw_kw": 4946.5
+    },
+    {
+      "timestamp": "2026-08-26T03:00:00",
+      "actual_kw": 5685.1,
+      "forecast_lgbm_kw": 5140.9,
+      "forecast_ridge_kw": 5127.6,
+      "baseline_stlw_kw": 4807.3
+    },
+    {
+      "timestamp": "2026-08-26T04:00:00",
+      "actual_kw": 5537.8,
+      "forecast_lgbm_kw": 5065.1,
+      "forecast_ridge_kw": 5052.5,
+      "baseline_stlw_kw": 4727.1
+    },
+    {
+      "timestamp": "2026-08-26T05:00:00",
+      "actual_kw": 5431.9,
+      "forecast_lgbm_kw": 4942.8,
+      "forecast_ridge_kw": 5010.6,
+      "baseline_stlw_kw": 4689.6
+    },
+    {
+      "timestamp": "2026-08-26T06:00:00",
+      "actual_kw": 5205.7,
+      "forecast_lgbm_kw": 4901.9,
+      "forecast_ridge_kw": 5080.0,
+      "baseline_stlw_kw": 4665.5
+    },
+    {
+      "timestamp": "2026-08-26T07:00:00",
+      "actual_kw": 5271.1,
+      "forecast_lgbm_kw": 5104.5,
+      "forecast_ridge_kw": 5364.1,
+      "baseline_stlw_kw": 4817.0
+    },
+    {
+      "timestamp": "2026-08-26T08:00:00",
+      "actual_kw": 5342.1,
+      "forecast_lgbm_kw": 5184.7,
+      "forecast_ridge_kw": 5463.7,
+      "baseline_stlw_kw": 4950.1
+    },
+    {
+      "timestamp": "2026-08-26T09:00:00",
+      "actual_kw": 5303.8,
+      "forecast_lgbm_kw": 5212.5,
+      "forecast_ridge_kw": 5471.5,
+      "baseline_stlw_kw": 4866.8
+    },
+    {
+      "timestamp": "2026-08-26T10:00:00",
+      "actual_kw": 5354.3,
+      "forecast_lgbm_kw": 5236.7,
+      "forecast_ridge_kw": 5473.1,
+      "baseline_stlw_kw": 4651.7
+    },
+    {
+      "timestamp": "2026-08-26T11:00:00",
+      "actual_kw": 5266.8,
+      "forecast_lgbm_kw": 5347.8,
+      "forecast_ridge_kw": 5565.9,
+      "baseline_stlw_kw": 4702.9
+    },
+    {
+      "timestamp": "2026-08-26T12:00:00",
+      "actual_kw": 5354.1,
+      "forecast_lgbm_kw": 5453.4,
+      "forecast_ridge_kw": 5655.0,
+      "baseline_stlw_kw": 4711.9
+    },
+    {
+      "timestamp": "2026-08-26T13:00:00",
+      "actual_kw": 5361.1,
+      "forecast_lgbm_kw": 5450.8,
+      "forecast_ridge_kw": 5638.2,
+      "baseline_stlw_kw": 4747.1
+    },
+    {
+      "timestamp": "2026-08-26T14:00:00",
+      "actual_kw": 5595.8,
+      "forecast_lgbm_kw": 5473.4,
+      "forecast_ridge_kw": 5679.5,
+      "baseline_stlw_kw": 5234.5
+    },
+    {
+      "timestamp": "2026-08-26T15:00:00",
+      "actual_kw": 5697.9,
+      "forecast_lgbm_kw": 5446.2,
+      "forecast_ridge_kw": 5675.0,
+      "baseline_stlw_kw": 5391.8
+    },
+    {
+      "timestamp": "2026-08-26T16:00:00",
+      "actual_kw": 5466.2,
+      "forecast_lgbm_kw": 5165.2,
+      "forecast_ridge_kw": 5367.5,
+      "baseline_stlw_kw": 5209.4
+    },
+    {
+      "timestamp": "2026-08-26T17:00:00",
+      "actual_kw": 5354.0,
+      "forecast_lgbm_kw": 5047.5,
+      "forecast_ridge_kw": 5235.5,
+      "baseline_stlw_kw": 5119.6
+    },
+    {
+      "timestamp": "2026-08-26T18:00:00",
+      "actual_kw": 5857.4,
+      "forecast_lgbm_kw": 5535.8,
+      "forecast_ridge_kw": 5679.8,
+      "baseline_stlw_kw": 5445.9
+    },
+    {
+      "timestamp": "2026-08-26T19:00:00",
+      "actual_kw": 6856.8,
+      "forecast_lgbm_kw": 6140.3,
+      "forecast_ridge_kw": 6213.2,
+      "baseline_stlw_kw": 6640.5
+    },
+    {
+      "timestamp": "2026-08-26T20:00:00",
+      "actual_kw": 7085.0,
+      "forecast_lgbm_kw": 6229.8,
+      "forecast_ridge_kw": 6242.3,
+      "baseline_stlw_kw": 6725.1
+    },
+    {
+      "timestamp": "2026-08-26T21:00:00",
+      "actual_kw": 7240.5,
+      "forecast_lgbm_kw": 6259.1,
+      "forecast_ridge_kw": 6218.4,
+      "baseline_stlw_kw": 6802.3
+    },
+    {
+      "timestamp": "2026-08-26T22:00:00",
+      "actual_kw": 7441.8,
+      "forecast_lgbm_kw": 6278.8,
+      "forecast_ridge_kw": 6279.3,
+      "baseline_stlw_kw": 6952.1
+    },
+    {
+      "timestamp": "2026-08-26T23:00:00",
+      "actual_kw": 7240.0,
+      "forecast_lgbm_kw": 6098.0,
+      "forecast_ridge_kw": 6054.1,
+      "baseline_stlw_kw": 6765.1
+    },
+    {
+      "timestamp": "2026-08-27T00:00:00",
+      "actual_kw": 6701.9,
+      "forecast_lgbm_kw": 5770.3,
+      "forecast_ridge_kw": 5657.2,
+      "baseline_stlw_kw": 6235.7
+    },
+    {
+      "timestamp": "2026-08-27T01:00:00",
+      "actual_kw": 6263.7,
+      "forecast_lgbm_kw": 5485.8,
+      "forecast_ridge_kw": 5393.6,
+      "baseline_stlw_kw": 5871.7
+    },
+    {
+      "timestamp": "2026-08-27T02:00:00",
+      "actual_kw": 6016.7,
+      "forecast_lgbm_kw": 5279.3,
+      "forecast_ridge_kw": 5231.0,
+      "baseline_stlw_kw": 5682.7
+    },
+    {
+      "timestamp": "2026-08-27T03:00:00",
+      "actual_kw": 5854.1,
+      "forecast_lgbm_kw": 5133.9,
+      "forecast_ridge_kw": 5094.0,
+      "baseline_stlw_kw": 5521.0
+    },
+    {
+      "timestamp": "2026-08-27T04:00:00",
+      "actual_kw": 5738.7,
+      "forecast_lgbm_kw": 5057.7,
+      "forecast_ridge_kw": 5018.8,
+      "baseline_stlw_kw": 5410.7
+    },
+    {
+      "timestamp": "2026-08-27T05:00:00",
+      "actual_kw": 5627.6,
+      "forecast_lgbm_kw": 4935.0,
+      "forecast_ridge_kw": 4976.8,
+      "baseline_stlw_kw": 5309.3
+    },
+    {
+      "timestamp": "2026-08-27T06:00:00",
+      "actual_kw": 5342.4,
+      "forecast_lgbm_kw": 4892.6,
+      "forecast_ridge_kw": 5045.7,
+      "baseline_stlw_kw": 5162.1
+    },
+    {
+      "timestamp": "2026-08-27T07:00:00",
+      "actual_kw": 5363.2,
+      "forecast_lgbm_kw": 5093.9,
+      "forecast_ridge_kw": 5329.4,
+      "baseline_stlw_kw": 5151.3
+    },
+    {
+      "timestamp": "2026-08-27T08:00:00",
+      "actual_kw": 5363.1,
+      "forecast_lgbm_kw": 5174.3,
+      "forecast_ridge_kw": 5429.5,
+      "baseline_stlw_kw": 5171.7
+    },
+    {
+      "timestamp": "2026-08-27T09:00:00",
+      "actual_kw": 5434.8,
+      "forecast_lgbm_kw": 5203.7,
+      "forecast_ridge_kw": 5438.4,
+      "baseline_stlw_kw": 5149.2
+    },
+    {
+      "timestamp": "2026-08-27T10:00:00",
+      "actual_kw": 5595.5,
+      "forecast_lgbm_kw": 5229.6,
+      "forecast_ridge_kw": 5442.0,
+      "baseline_stlw_kw": 4944.5
+    },
+    {
+      "timestamp": "2026-08-27T11:00:00",
+      "actual_kw": 5830.3,
+      "forecast_lgbm_kw": 5341.0,
+      "forecast_ridge_kw": 5535.5,
+      "baseline_stlw_kw": 4948.3
+    },
+    {
+      "timestamp": "2026-08-27T12:00:00",
+      "actual_kw": 6016.1,
+      "forecast_lgbm_kw": 5446.6,
+      "forecast_ridge_kw": 5625.1,
+      "baseline_stlw_kw": 5047.0
+    },
+    {
+      "timestamp": "2026-08-27T13:00:00",
+      "actual_kw": 6162.9,
+      "forecast_lgbm_kw": 5443.5,
+      "forecast_ridge_kw": 5607.1,
+      "baseline_stlw_kw": 5293.5
+    },
+    {
+      "timestamp": "2026-08-27T14:00:00",
+      "actual_kw": 6168.8,
+      "forecast_lgbm_kw": 5465.8,
+      "forecast_ridge_kw": 5648.3,
+      "baseline_stlw_kw": 5899.9
+    },
+    {
+      "timestamp": "2026-08-27T15:00:00",
+      "actual_kw": 5919.8,
+      "forecast_lgbm_kw": 5440.4,
+      "forecast_ridge_kw": 5645.3,
+      "baseline_stlw_kw": 6090.8
+    },
+    {
+      "timestamp": "2026-08-27T16:00:00",
+      "actual_kw": 5283.6,
+      "forecast_lgbm_kw": 5159.6,
+      "forecast_ridge_kw": 5337.7,
+      "baseline_stlw_kw": 5878.4
+    },
+    {
+      "timestamp": "2026-08-27T17:00:00",
+      "actual_kw": 4797.2,
+      "forecast_lgbm_kw": 5042.2,
+      "forecast_ridge_kw": 5205.4,
+      "baseline_stlw_kw": 5523.2
+    },
+    {
+      "timestamp": "2026-08-27T18:00:00",
+      "actual_kw": 5598.0,
+      "forecast_lgbm_kw": 5527.1,
+      "forecast_ridge_kw": 5646.0,
+      "baseline_stlw_kw": 5879.9
+    },
+    {
+      "timestamp": "2026-08-27T19:00:00",
+      "actual_kw": 6793.7,
+      "forecast_lgbm_kw": 6128.7,
+      "forecast_ridge_kw": 6176.8,
+      "baseline_stlw_kw": 7011.1
+    },
+    {
+      "timestamp": "2026-08-27T20:00:00",
+      "actual_kw": 6943.2,
+      "forecast_lgbm_kw": 6217.0,
+      "forecast_ridge_kw": 6205.5,
+      "baseline_stlw_kw": 7160.6
+    },
+    {
+      "timestamp": "2026-08-27T21:00:00",
+      "actual_kw": 7184.8,
+      "forecast_lgbm_kw": 6247.3,
+      "forecast_ridge_kw": 6182.5,
+      "baseline_stlw_kw": 7311.0
+    },
+    {
+      "timestamp": "2026-08-27T22:00:00",
+      "actual_kw": 7433.3,
+      "forecast_lgbm_kw": 6268.8,
+      "forecast_ridge_kw": 6245.0,
+      "baseline_stlw_kw": 7607.4
+    },
+    {
+      "timestamp": "2026-08-27T23:00:00",
+      "actual_kw": 7316.3,
+      "forecast_lgbm_kw": 6089.8,
+      "forecast_ridge_kw": 6021.0,
+      "baseline_stlw_kw": 7274.0
+    },
+    {
+      "timestamp": "2026-08-28T00:00:00",
+      "actual_kw": 6639.2,
+      "forecast_lgbm_kw": 5694.3,
+      "forecast_ridge_kw": 5491.3,
+      "baseline_stlw_kw": 6631.8
+    },
+    {
+      "timestamp": "2026-08-28T01:00:00",
+      "actual_kw": 6293.7,
+      "forecast_lgbm_kw": 5393.1,
+      "forecast_ridge_kw": 5212.1,
+      "baseline_stlw_kw": 6253.1
+    },
+    {
+      "timestamp": "2026-08-28T02:00:00",
+      "actual_kw": 6082.5,
+      "forecast_lgbm_kw": 5189.6,
+      "forecast_ridge_kw": 5051.5,
+      "baseline_stlw_kw": 6047.5
+    },
+    {
+      "timestamp": "2026-08-28T03:00:00",
+      "actual_kw": 5852.9,
+      "forecast_lgbm_kw": 5046.5,
+      "forecast_ridge_kw": 4916.9,
+      "baseline_stlw_kw": 5827.0
+    },
+    {
+      "timestamp": "2026-08-28T04:00:00",
+      "actual_kw": 5709.4,
+      "forecast_lgbm_kw": 4972.8,
+      "forecast_ridge_kw": 4843.6,
+      "baseline_stlw_kw": 5672.0
+    },
+    {
+      "timestamp": "2026-08-28T05:00:00",
+      "actual_kw": 5595.5,
+      "forecast_lgbm_kw": 4855.0,
+      "forecast_ridge_kw": 4805.8,
+      "baseline_stlw_kw": 5440.3
+    },
+    {
+      "timestamp": "2026-08-28T06:00:00",
+      "actual_kw": 5273.4,
+      "forecast_lgbm_kw": 4817.4,
+      "forecast_ridge_kw": 4877.9,
+      "baseline_stlw_kw": 5169.7
+    },
+    {
+      "timestamp": "2026-08-28T07:00:00",
+      "actual_kw": 5205.9,
+      "forecast_lgbm_kw": 5017.1,
+      "forecast_ridge_kw": 5159.5,
+      "baseline_stlw_kw": 5105.6
+    },
+    {
+      "timestamp": "2026-08-28T08:00:00",
+      "actual_kw": 5301.1,
+      "forecast_lgbm_kw": 5097.9,
+      "forecast_ridge_kw": 5260.2,
+      "baseline_stlw_kw": 5252.0
+    },
+    {
+      "timestamp": "2026-08-28T09:00:00",
+      "actual_kw": 5242.2,
+      "forecast_lgbm_kw": 5126.9,
+      "forecast_ridge_kw": 5269.6,
+      "baseline_stlw_kw": 5319.7
+    },
+    {
+      "timestamp": "2026-08-28T10:00:00",
+      "actual_kw": 5245.4,
+      "forecast_lgbm_kw": 5154.5,
+      "forecast_ridge_kw": 5274.2,
+      "baseline_stlw_kw": 5136.7
+    },
+    {
+      "timestamp": "2026-08-28T11:00:00",
+      "actual_kw": 5419.8,
+      "forecast_lgbm_kw": 5264.6,
+      "forecast_ridge_kw": 5366.6,
+      "baseline_stlw_kw": 5209.6
+    },
+    {
+      "timestamp": "2026-08-28T12:00:00",
+      "actual_kw": 5420.5,
+      "forecast_lgbm_kw": 5366.4,
+      "forecast_ridge_kw": 5452.6,
+      "baseline_stlw_kw": 5394.6
+    },
+    {
+      "timestamp": "2026-08-28T13:00:00",
+      "actual_kw": 5440.5,
+      "forecast_lgbm_kw": 5360.5,
+      "forecast_ridge_kw": 5432.0,
+      "baseline_stlw_kw": 5492.4
+    },
+    {
+      "timestamp": "2026-08-28T14:00:00",
+      "actual_kw": 5551.2,
+      "forecast_lgbm_kw": 5379.0,
+      "forecast_ridge_kw": 5469.4,
+      "baseline_stlw_kw": 5827.5
+    },
+    {
+      "timestamp": "2026-08-28T15:00:00",
+      "actual_kw": 5759.7,
+      "forecast_lgbm_kw": 5355.9,
+      "forecast_ridge_kw": 5468.1,
+      "baseline_stlw_kw": 5870.6
+    },
+    {
+      "timestamp": "2026-08-28T16:00:00",
+      "actual_kw": 5464.5,
+      "forecast_lgbm_kw": 5083.3,
+      "forecast_ridge_kw": 5169.1,
+      "baseline_stlw_kw": 5266.7
+    },
+    {
+      "timestamp": "2026-08-28T17:00:00",
+      "actual_kw": 5228.7,
+      "forecast_lgbm_kw": 4970.3,
+      "forecast_ridge_kw": 5041.3,
+      "baseline_stlw_kw": 5122.4
+    },
+    {
+      "timestamp": "2026-08-28T18:00:00",
+      "actual_kw": 5860.9,
+      "forecast_lgbm_kw": 5445.5,
+      "forecast_ridge_kw": 5473.4,
+      "baseline_stlw_kw": 5776.7
+    },
+    {
+      "timestamp": "2026-08-28T19:00:00",
+      "actual_kw": 6726.1,
+      "forecast_lgbm_kw": 6032.0,
+      "forecast_ridge_kw": 5991.8,
+      "baseline_stlw_kw": 6716.9
+    },
+    {
+      "timestamp": "2026-08-28T20:00:00",
+      "actual_kw": 6885.8,
+      "forecast_lgbm_kw": 6117.8,
+      "forecast_ridge_kw": 6018.1,
+      "baseline_stlw_kw": 6868.1
+    },
+    {
+      "timestamp": "2026-08-28T21:00:00",
+      "actual_kw": 7000.4,
+      "forecast_lgbm_kw": 6145.6,
+      "forecast_ridge_kw": 5992.3,
+      "baseline_stlw_kw": 7044.7
+    },
+    {
+      "timestamp": "2026-08-28T22:00:00",
+      "actual_kw": 7330.7,
+      "forecast_lgbm_kw": 6163.8,
+      "forecast_ridge_kw": 6050.8,
+      "baseline_stlw_kw": 7300.5
+    },
+    {
+      "timestamp": "2026-08-28T23:00:00",
+      "actual_kw": 7130.6,
+      "forecast_lgbm_kw": 5987.3,
+      "forecast_ridge_kw": 5829.6,
+      "baseline_stlw_kw": 7102.6
+    },
+    {
+      "timestamp": "2026-08-29T00:00:00",
+      "actual_kw": 6743.6,
+      "forecast_lgbm_kw": 5776.6,
+      "forecast_ridge_kw": 5554.4,
+      "baseline_stlw_kw": 6750.3
+    },
+    {
+      "timestamp": "2026-08-29T01:00:00",
+      "actual_kw": 6391.1,
+      "forecast_lgbm_kw": 5522.7,
+      "forecast_ridge_kw": 5320.4,
+      "baseline_stlw_kw": 6357.2
+    },
+    {
+      "timestamp": "2026-08-29T02:00:00",
+      "actual_kw": 6148.2,
+      "forecast_lgbm_kw": 5316.0,
+      "forecast_ridge_kw": 5157.9,
+      "baseline_stlw_kw": 6185.2
+    },
+    {
+      "timestamp": "2026-08-29T03:00:00",
+      "actual_kw": 5993.0,
+      "forecast_lgbm_kw": 5170.7,
+      "forecast_ridge_kw": 5020.9,
+      "baseline_stlw_kw": 5985.7
+    },
+    {
+      "timestamp": "2026-08-29T04:00:00",
+      "actual_kw": 5831.8,
+      "forecast_lgbm_kw": 5094.1,
+      "forecast_ridge_kw": 4945.8,
+      "baseline_stlw_kw": 5872.5
+    },
+    {
+      "timestamp": "2026-08-29T05:00:00",
+      "actual_kw": 5680.9,
+      "forecast_lgbm_kw": 4970.8,
+      "forecast_ridge_kw": 4904.0,
+      "baseline_stlw_kw": 5710.1
+    },
+    {
+      "timestamp": "2026-08-29T06:00:00",
+      "actual_kw": 5309.0,
+      "forecast_lgbm_kw": 4925.3,
+      "forecast_ridge_kw": 4972.8,
+      "baseline_stlw_kw": 5383.3
+    },
+    {
+      "timestamp": "2026-08-29T07:00:00",
+      "actual_kw": 5223.6,
+      "forecast_lgbm_kw": 5122.7,
+      "forecast_ridge_kw": 5256.1,
+      "baseline_stlw_kw": 5349.4
+    },
+    {
+      "timestamp": "2026-08-29T08:00:00",
+      "actual_kw": 5289.5,
+      "forecast_lgbm_kw": 5203.1,
+      "forecast_ridge_kw": 5356.0,
+      "baseline_stlw_kw": 5403.8
+    },
+    {
+      "timestamp": "2026-08-29T09:00:00",
+      "actual_kw": 5290.5,
+      "forecast_lgbm_kw": 5231.7,
+      "forecast_ridge_kw": 5365.2,
+      "baseline_stlw_kw": 5284.2
+    },
+    {
+      "timestamp": "2026-08-29T10:00:00",
+      "actual_kw": 5190.2,
+      "forecast_lgbm_kw": 5258.7,
+      "forecast_ridge_kw": 5368.7,
+      "baseline_stlw_kw": 5302.0
+    },
+    {
+      "timestamp": "2026-08-29T11:00:00",
+      "actual_kw": 5176.9,
+      "forecast_lgbm_kw": 5371.8,
+      "forecast_ridge_kw": 5462.7,
+      "baseline_stlw_kw": 5175.6
+    },
+    {
+      "timestamp": "2026-08-29T12:00:00",
+      "actual_kw": 5156.8,
+      "forecast_lgbm_kw": 5477.5,
+      "forecast_ridge_kw": 5552.8,
+      "baseline_stlw_kw": 5120.4
+    },
+    {
+      "timestamp": "2026-08-29T13:00:00",
+      "actual_kw": 5360.8,
+      "forecast_lgbm_kw": 5475.4,
+      "forecast_ridge_kw": 5535.5,
+      "baseline_stlw_kw": 5211.1
+    },
+    {
+      "timestamp": "2026-08-29T14:00:00",
+      "actual_kw": 5523.5,
+      "forecast_lgbm_kw": 5498.1,
+      "forecast_ridge_kw": 5576.7,
+      "baseline_stlw_kw": 5317.7
+    },
+    {
+      "timestamp": "2026-08-29T15:00:00",
+      "actual_kw": 5519.1,
+      "forecast_lgbm_kw": 5472.6,
+      "forecast_ridge_kw": 5573.8,
+      "baseline_stlw_kw": 5241.8
+    },
+    {
+      "timestamp": "2026-08-29T16:00:00",
+      "actual_kw": 5291.2,
+      "forecast_lgbm_kw": 5190.5,
+      "forecast_ridge_kw": 5265.8,
+      "baseline_stlw_kw": 4915.6
+    },
+    {
+      "timestamp": "2026-08-29T17:00:00",
+      "actual_kw": 5214.0,
+      "forecast_lgbm_kw": 5074.8,
+      "forecast_ridge_kw": 5132.9,
+      "baseline_stlw_kw": 4883.0
+    },
+    {
+      "timestamp": "2026-08-29T18:00:00",
+      "actual_kw": 5884.1,
+      "forecast_lgbm_kw": 5564.6,
+      "forecast_ridge_kw": 5572.9,
+      "baseline_stlw_kw": 5573.5
+    },
+    {
+      "timestamp": "2026-08-29T19:00:00",
+      "actual_kw": 6549.6,
+      "forecast_lgbm_kw": 6165.9,
+      "forecast_ridge_kw": 6103.5,
+      "baseline_stlw_kw": 6379.4
+    },
+    {
+      "timestamp": "2026-08-29T20:00:00",
+      "actual_kw": 6582.9,
+      "forecast_lgbm_kw": 6254.4,
+      "forecast_ridge_kw": 6132.1,
+      "baseline_stlw_kw": 6548.1
+    },
+    {
+      "timestamp": "2026-08-29T21:00:00",
+      "actual_kw": 6758.9,
+      "forecast_lgbm_kw": 6285.3,
+      "forecast_ridge_kw": 6108.9,
+      "baseline_stlw_kw": 6705.2
+    },
+    {
+      "timestamp": "2026-08-29T22:00:00",
+      "actual_kw": 6807.9,
+      "forecast_lgbm_kw": 6306.1,
+      "forecast_ridge_kw": 6171.6,
+      "baseline_stlw_kw": 6832.7
+    },
+    {
+      "timestamp": "2026-08-29T23:00:00",
+      "actual_kw": 6737.9,
+      "forecast_lgbm_kw": 6127.1,
+      "forecast_ridge_kw": 5948.0,
+      "baseline_stlw_kw": 6699.8
+    },
+    {
+      "timestamp": "2026-08-30T00:00:00",
+      "actual_kw": 6211.1,
+      "forecast_lgbm_kw": 5785.1,
+      "forecast_ridge_kw": 5541.3,
+      "baseline_stlw_kw": 6236.1
+    },
+    {
+      "timestamp": "2026-08-30T01:00:00",
+      "actual_kw": 5918.7,
+      "forecast_lgbm_kw": 5505.6,
+      "forecast_ridge_kw": 5279.0,
+      "baseline_stlw_kw": 5866.3
+    },
+    {
+      "timestamp": "2026-08-30T02:00:00",
+      "actual_kw": 5626.3,
+      "forecast_lgbm_kw": 5299.4,
+      "forecast_ridge_kw": 5116.1,
+      "baseline_stlw_kw": 5616.0
+    },
+    {
+      "timestamp": "2026-08-30T03:00:00",
+      "actual_kw": 5347.3,
+      "forecast_lgbm_kw": 5154.8,
+      "forecast_ridge_kw": 4979.0,
+      "baseline_stlw_kw": 5516.0
+    },
+    {
+      "timestamp": "2026-08-30T04:00:00",
+      "actual_kw": 5143.1,
+      "forecast_lgbm_kw": 5077.9,
+      "forecast_ridge_kw": 4903.8,
+      "baseline_stlw_kw": 5441.8
+    },
+    {
+      "timestamp": "2026-08-30T05:00:00",
+      "actual_kw": 4862.4,
+      "forecast_lgbm_kw": 4954.4,
+      "forecast_ridge_kw": 4862.0,
+      "baseline_stlw_kw": 5274.4
+    },
+    {
+      "timestamp": "2026-08-30T06:00:00",
+      "actual_kw": 4524.6,
+      "forecast_lgbm_kw": 4908.0,
+      "forecast_ridge_kw": 4930.6,
+      "baseline_stlw_kw": 4977.5
+    },
+    {
+      "timestamp": "2026-08-30T07:00:00",
+      "actual_kw": 4578.0,
+      "forecast_lgbm_kw": 5100.6,
+      "forecast_ridge_kw": 5213.4,
+      "baseline_stlw_kw": 4966.3
+    },
+    {
+      "timestamp": "2026-08-30T08:00:00",
+      "actual_kw": 4715.8,
+      "forecast_lgbm_kw": 5180.4,
+      "forecast_ridge_kw": 5313.1,
+      "baseline_stlw_kw": 4975.9
+    },
+    {
+      "timestamp": "2026-08-30T09:00:00",
+      "actual_kw": 4854.7,
+      "forecast_lgbm_kw": 5208.8,
+      "forecast_ridge_kw": 5322.3,
+      "baseline_stlw_kw": 4960.5
+    },
+    {
+      "timestamp": "2026-08-30T10:00:00",
+      "actual_kw": 4949.1,
+      "forecast_lgbm_kw": 5234.6,
+      "forecast_ridge_kw": 5326.2,
+      "baseline_stlw_kw": 4979.1
+    },
+    {
+      "timestamp": "2026-08-30T11:00:00",
+      "actual_kw": 4909.2,
+      "forecast_lgbm_kw": 5346.6,
+      "forecast_ridge_kw": 5420.4,
+      "baseline_stlw_kw": 5050.7
+    },
+    {
+      "timestamp": "2026-08-30T12:00:00",
+      "actual_kw": 4828.5,
+      "forecast_lgbm_kw": 5452.9,
+      "forecast_ridge_kw": 5510.9,
+      "baseline_stlw_kw": 5072.0
+    },
+    {
+      "timestamp": "2026-08-30T13:00:00",
+      "actual_kw": 4648.2,
+      "forecast_lgbm_kw": 5451.1,
+      "forecast_ridge_kw": 5493.8,
+      "baseline_stlw_kw": 4991.6
+    },
+    {
+      "timestamp": "2026-08-30T14:00:00",
+      "actual_kw": 4355.9,
+      "forecast_lgbm_kw": 5472.9,
+      "forecast_ridge_kw": 5535.2,
+      "baseline_stlw_kw": 4955.3
+    },
+    {
+      "timestamp": "2026-08-30T15:00:00",
+      "actual_kw": 4306.6,
+      "forecast_lgbm_kw": 5446.8,
+      "forecast_ridge_kw": 5532.2,
+      "baseline_stlw_kw": 4899.7
+    },
+    {
+      "timestamp": "2026-08-30T16:00:00",
+      "actual_kw": 4246.0,
+      "forecast_lgbm_kw": 5164.9,
+      "forecast_ridge_kw": 5223.8,
+      "baseline_stlw_kw": 4773.2
+    },
+    {
+      "timestamp": "2026-08-30T17:00:00",
+      "actual_kw": 4394.3,
+      "forecast_lgbm_kw": 5049.7,
+      "forecast_ridge_kw": 5090.5,
+      "baseline_stlw_kw": 4790.7
+    },
+    {
+      "timestamp": "2026-08-30T18:00:00",
+      "actual_kw": 5046.2,
+      "forecast_lgbm_kw": 5538.4,
+      "forecast_ridge_kw": 5530.3,
+      "baseline_stlw_kw": 5506.8
+    },
+    {
+      "timestamp": "2026-08-30T19:00:00",
+      "actual_kw": 5587.7,
+      "forecast_lgbm_kw": 6137.6,
+      "forecast_ridge_kw": 6061.0,
+      "baseline_stlw_kw": 6212.2
+    },
+    {
+      "timestamp": "2026-08-30T20:00:00",
+      "actual_kw": 5684.2,
+      "forecast_lgbm_kw": 6225.9,
+      "forecast_ridge_kw": 6090.1,
+      "baseline_stlw_kw": 6019.2
+    },
+    {
+      "timestamp": "2026-08-30T21:00:00",
+      "actual_kw": 5766.1,
+      "forecast_lgbm_kw": 6257.5,
+      "forecast_ridge_kw": 6067.5,
+      "baseline_stlw_kw": 6064.5
+    },
+    {
+      "timestamp": "2026-08-30T22:00:00",
+      "actual_kw": 5803.9,
+      "forecast_lgbm_kw": 6279.3,
+      "forecast_ridge_kw": 6130.3,
+      "baseline_stlw_kw": 6071.6
+    },
+    {
+      "timestamp": "2026-08-30T23:00:00",
+      "actual_kw": 5587.8,
+      "forecast_lgbm_kw": 6100.8,
+      "forecast_ridge_kw": 5906.9,
+      "baseline_stlw_kw": 5809.0
+    }
+  ],
+  "test_chart_series": [
+    {
+      "date": "2026-10-01",
+      "forecast_lgbm_mwh": 136.44,
+      "forecast_ridge_mwh": 125.04,
+      "q10_mwh": 84.39,
+      "q90_mwh": 174.75
+    },
+    {
+      "date": "2026-10-02",
+      "forecast_lgbm_mwh": 142.52,
+      "forecast_ridge_mwh": 132.18,
+      "q10_mwh": 88.33,
+      "q90_mwh": 182.58
+    },
+    {
+      "date": "2026-10-03",
+      "forecast_lgbm_mwh": 142.86,
+      "forecast_ridge_mwh": 131.47,
+      "q10_mwh": 88.55,
+      "q90_mwh": 183.01
+    },
+    {
+      "date": "2026-10-04",
+      "forecast_lgbm_mwh": 140.37,
+      "forecast_ridge_mwh": 129.15,
+      "q10_mwh": 87.03,
+      "q90_mwh": 179.83
+    },
+    {
+      "date": "2026-10-05",
+      "forecast_lgbm_mwh": 141.44,
+      "forecast_ridge_mwh": 131.59,
+      "q10_mwh": 87.66,
+      "q90_mwh": 181.19
+    },
+    {
+      "date": "2026-10-06",
+      "forecast_lgbm_mwh": 141.48,
+      "forecast_ridge_mwh": 130.84,
+      "q10_mwh": 87.69,
+      "q90_mwh": 181.24
+    },
+    {
+      "date": "2026-10-07",
+      "forecast_lgbm_mwh": 140.21,
+      "forecast_ridge_mwh": 129.13,
+      "q10_mwh": 86.89,
+      "q90_mwh": 179.62
+    },
+    {
+      "date": "2026-10-08",
+      "forecast_lgbm_mwh": 138.14,
+      "forecast_ridge_mwh": 127.54,
+      "q10_mwh": 85.6,
+      "q90_mwh": 176.95
+    },
+    {
+      "date": "2026-10-09",
+      "forecast_lgbm_mwh": 139.72,
+      "forecast_ridge_mwh": 128.2,
+      "q10_mwh": 86.58,
+      "q90_mwh": 178.98
+    },
+    {
+      "date": "2026-10-10",
+      "forecast_lgbm_mwh": 139.25,
+      "forecast_ridge_mwh": 126.85,
+      "q10_mwh": 86.29,
+      "q90_mwh": 178.38
+    },
+    {
+      "date": "2026-10-11",
+      "forecast_lgbm_mwh": 137.92,
+      "forecast_ridge_mwh": 126.0,
+      "q10_mwh": 85.48,
+      "q90_mwh": 176.68
+    },
+    {
+      "date": "2026-10-12",
+      "forecast_lgbm_mwh": 137.3,
+      "forecast_ridge_mwh": 126.48,
+      "q10_mwh": 85.09,
+      "q90_mwh": 175.88
+    },
+    {
+      "date": "2026-10-13",
+      "forecast_lgbm_mwh": 136.24,
+      "forecast_ridge_mwh": 124.77,
+      "q10_mwh": 84.43,
+      "q90_mwh": 174.52
+    },
+    {
+      "date": "2026-10-14",
+      "forecast_lgbm_mwh": 136.08,
+      "forecast_ridge_mwh": 123.93,
+      "q10_mwh": 84.33,
+      "q90_mwh": 174.32
+    },
+    {
+      "date": "2026-10-15",
+      "forecast_lgbm_mwh": 16.34,
+      "forecast_ridge_mwh": 14.8,
+      "q10_mwh": 10.32,
+      "q90_mwh": 20.97
+    },
+    {
+      "date": "2026-10-16",
+      "forecast_lgbm_mwh": 133.03,
+      "forecast_ridge_mwh": 119.68,
+      "q10_mwh": 82.26,
+      "q90_mwh": 170.38
+    },
+    {
+      "date": "2026-10-17",
+      "forecast_lgbm_mwh": 134.24,
+      "forecast_ridge_mwh": 119.83,
+      "q10_mwh": 83.19,
+      "q90_mwh": 171.96
+    },
+    {
+      "date": "2026-10-18",
+      "forecast_lgbm_mwh": 133.65,
+      "forecast_ridge_mwh": 118.77,
+      "q10_mwh": 82.84,
+      "q90_mwh": 171.21
+    },
+    {
+      "date": "2026-10-19",
+      "forecast_lgbm_mwh": 134.24,
+      "forecast_ridge_mwh": 120.34,
+      "q10_mwh": 83.19,
+      "q90_mwh": 171.96
+    },
+    {
+      "date": "2026-10-20",
+      "forecast_lgbm_mwh": 134.08,
+      "forecast_ridge_mwh": 119.57,
+      "q10_mwh": 83.1,
+      "q90_mwh": 171.76
+    },
+    {
+      "date": "2026-10-21",
+      "forecast_lgbm_mwh": 134.16,
+      "forecast_ridge_mwh": 119.13,
+      "q10_mwh": 83.14,
+      "q90_mwh": 171.86
+    },
+    {
+      "date": "2026-10-22",
+      "forecast_lgbm_mwh": 134.09,
+      "forecast_ridge_mwh": 118.48,
+      "q10_mwh": 83.1,
+      "q90_mwh": 171.77
+    },
+    {
+      "date": "2026-10-23",
+      "forecast_lgbm_mwh": 134.57,
+      "forecast_ridge_mwh": 117.88,
+      "q10_mwh": 83.41,
+      "q90_mwh": 172.39
+    },
+    {
+      "date": "2026-10-24",
+      "forecast_lgbm_mwh": 134.8,
+      "forecast_ridge_mwh": 117.1,
+      "q10_mwh": 83.55,
+      "q90_mwh": 172.67
+    },
+    {
+      "date": "2026-10-25",
+      "forecast_lgbm_mwh": 134.97,
+      "forecast_ridge_mwh": 116.8,
+      "q10_mwh": 83.67,
+      "q90_mwh": 172.89
+    },
+    {
+      "date": "2026-10-26",
+      "forecast_lgbm_mwh": 134.09,
+      "forecast_ridge_mwh": 118.13,
+      "q10_mwh": 83.12,
+      "q90_mwh": 171.77
+    },
+    {
+      "date": "2026-10-27",
+      "forecast_lgbm_mwh": 133.97,
+      "forecast_ridge_mwh": 118.22,
+      "q10_mwh": 83.02,
+      "q90_mwh": 171.61
+    },
+    {
+      "date": "2026-10-28",
+      "forecast_lgbm_mwh": 125.45,
+      "forecast_ridge_mwh": 117.6,
+      "q10_mwh": 77.67,
+      "q90_mwh": 160.67
+    },
+    {
+      "date": "2026-10-29",
+      "forecast_lgbm_mwh": 21.13,
+      "forecast_ridge_mwh": 19.85,
+      "q10_mwh": 13.26,
+      "q90_mwh": 27.1
+    },
+    {
+      "date": "2026-10-30",
+      "forecast_lgbm_mwh": 123.45,
+      "forecast_ridge_mwh": 114.72,
+      "q10_mwh": 76.28,
+      "q90_mwh": 158.08
+    },
+    {
+      "date": "2026-10-31",
+      "forecast_lgbm_mwh": 126.29,
+      "forecast_ridge_mwh": 116.34,
+      "q10_mwh": 78.21,
+      "q90_mwh": 161.74
+    }
+  ],
+  "test_predictions_path": "/Users/akash/Desktop/Projects/Google_Buildathon/statement_1/predictions/test_2026_10_predictions.parquet",
+  "test_summary": {
+    "total_predicted_mwh": 3972.53,
+    "mean_interval_kwh": 1.0533,
+    "max_interval_kwh": 8.8831
+  },
+  "roc_auc": {
+    "event_definition": "High-Demand Peak Event (actual interval load >= per-feeder 75th percentile)",
+    "train_auc": 0.8212,
+    "test_auc": 0.7552,
+    "test_source": "Validation Holdout (Aug-Sep 2026)",
+    "generalization_gap": 0.066,
+    "curve": [
+      {
+        "fpr": 0.0,
+        "train_tpr": 0.0,
+        "test_tpr": 0.0,
+        "baseline_tpr": 0.0
+      },
+      {
+        "fpr": 0.02,
+        "train_tpr": 0.0477,
+        "test_tpr": 0.0232,
+        "baseline_tpr": 0.02
+      },
+      {
+        "fpr": 0.04,
+        "train_tpr": 0.2116,
+        "test_tpr": 0.0704,
+        "baseline_tpr": 0.04
+      },
+      {
+        "fpr": 0.06,
+        "train_tpr": 0.3339,
+        "test_tpr": 0.1725,
+        "baseline_tpr": 0.06
+      },
+      {
+        "fpr": 0.08,
+        "train_tpr": 0.4285,
+        "test_tpr": 0.2828,
+        "baseline_tpr": 0.08
+      },
+      {
+        "fpr": 0.1,
+        "train_tpr": 0.5002,
+        "test_tpr": 0.3646,
+        "baseline_tpr": 0.1
+      },
+      {
+        "fpr": 0.12,
+        "train_tpr": 0.5581,
+        "test_tpr": 0.4274,
+        "baseline_tpr": 0.12
+      },
+      {
+        "fpr": 0.14,
+        "train_tpr": 0.6037,
+        "test_tpr": 0.4764,
+        "baseline_tpr": 0.14
+      },
+      {
+        "fpr": 0.16,
+        "train_tpr": 0.6422,
+        "test_tpr": 0.5207,
+        "baseline_tpr": 0.16
+      },
+      {
+        "fpr": 0.18,
+        "train_tpr": 0.6761,
+        "test_tpr": 0.5594,
+        "baseline_tpr": 0.18
+      },
+      {
+        "fpr": 0.2,
+        "train_tpr": 0.705,
+        "test_tpr": 0.5921,
+        "baseline_tpr": 0.2
+      },
+      {
+        "fpr": 0.22,
+        "train_tpr": 0.7313,
+        "test_tpr": 0.6198,
+        "baseline_tpr": 0.22
+      },
+      {
+        "fpr": 0.24,
+        "train_tpr": 0.7551,
+        "test_tpr": 0.6462,
+        "baseline_tpr": 0.24
+      },
+      {
+        "fpr": 0.26,
+        "train_tpr": 0.7768,
+        "test_tpr": 0.6699,
+        "baseline_tpr": 0.26
+      },
+      {
+        "fpr": 0.28,
+        "train_tpr": 0.7945,
+        "test_tpr": 0.691,
+        "baseline_tpr": 0.28
+      },
+      {
+        "fpr": 0.3,
+        "train_tpr": 0.8106,
+        "test_tpr": 0.7108,
+        "baseline_tpr": 0.3
+      },
+      {
+        "fpr": 0.32,
+        "train_tpr": 0.8246,
+        "test_tpr": 0.7292,
+        "baseline_tpr": 0.32
+      },
+      {
+        "fpr": 0.34,
+        "train_tpr": 0.8378,
+        "test_tpr": 0.7455,
+        "baseline_tpr": 0.34
+      },
+      {
+        "fpr": 0.36,
+        "train_tpr": 0.8499,
+        "test_tpr": 0.7604,
+        "baseline_tpr": 0.36
+      },
+      {
+        "fpr": 0.38,
+        "train_tpr": 0.861,
+        "test_tpr": 0.7746,
+        "baseline_tpr": 0.38
+      },
+      {
+        "fpr": 0.4,
+        "train_tpr": 0.8714,
+        "test_tpr": 0.787,
+        "baseline_tpr": 0.4
+      },
+      {
+        "fpr": 0.42,
+        "train_tpr": 0.8807,
+        "test_tpr": 0.7995,
+        "baseline_tpr": 0.42
+      },
+      {
+        "fpr": 0.44,
+        "train_tpr": 0.8894,
+        "test_tpr": 0.8119,
+        "baseline_tpr": 0.44
+      },
+      {
+        "fpr": 0.46,
+        "train_tpr": 0.8979,
+        "test_tpr": 0.8229,
+        "baseline_tpr": 0.46
+      },
+      {
+        "fpr": 0.48,
+        "train_tpr": 0.9063,
+        "test_tpr": 0.8332,
+        "baseline_tpr": 0.48
+      },
+      {
+        "fpr": 0.5,
+        "train_tpr": 0.9141,
+        "test_tpr": 0.8437,
+        "baseline_tpr": 0.5
+      },
+      {
+        "fpr": 0.52,
+        "train_tpr": 0.9217,
+        "test_tpr": 0.853,
+        "baseline_tpr": 0.52
+      },
+      {
+        "fpr": 0.54,
+        "train_tpr": 0.9288,
+        "test_tpr": 0.8627,
+        "baseline_tpr": 0.54
+      },
+      {
+        "fpr": 0.56,
+        "train_tpr": 0.935,
+        "test_tpr": 0.8725,
+        "baseline_tpr": 0.56
+      },
+      {
+        "fpr": 0.58,
+        "train_tpr": 0.9413,
+        "test_tpr": 0.881,
+        "baseline_tpr": 0.58
+      },
+      {
+        "fpr": 0.6,
+        "train_tpr": 0.9468,
+        "test_tpr": 0.8899,
+        "baseline_tpr": 0.6
+      },
+      {
+        "fpr": 0.62,
+        "train_tpr": 0.9518,
+        "test_tpr": 0.8979,
+        "baseline_tpr": 0.62
+      },
+      {
+        "fpr": 0.64,
+        "train_tpr": 0.9556,
+        "test_tpr": 0.9056,
+        "baseline_tpr": 0.64
+      },
+      {
+        "fpr": 0.66,
+        "train_tpr": 0.9594,
+        "test_tpr": 0.9141,
+        "baseline_tpr": 0.66
+      },
+      {
+        "fpr": 0.68,
+        "train_tpr": 0.9627,
+        "test_tpr": 0.9213,
+        "baseline_tpr": 0.68
+      },
+      {
+        "fpr": 0.7,
+        "train_tpr": 0.9662,
+        "test_tpr": 0.9286,
+        "baseline_tpr": 0.7
+      },
+      {
+        "fpr": 0.72,
+        "train_tpr": 0.9693,
+        "test_tpr": 0.9351,
+        "baseline_tpr": 0.72
+      },
+      {
+        "fpr": 0.74,
+        "train_tpr": 0.9724,
+        "test_tpr": 0.9416,
+        "baseline_tpr": 0.74
+      },
+      {
+        "fpr": 0.76,
+        "train_tpr": 0.9754,
+        "test_tpr": 0.9473,
+        "baseline_tpr": 0.76
+      },
+      {
+        "fpr": 0.78,
+        "train_tpr": 0.978,
+        "test_tpr": 0.9531,
+        "baseline_tpr": 0.78
+      },
+      {
+        "fpr": 0.8,
+        "train_tpr": 0.9806,
+        "test_tpr": 0.9589,
+        "baseline_tpr": 0.8
+      },
+      {
+        "fpr": 0.82,
+        "train_tpr": 0.9828,
+        "test_tpr": 0.9644,
+        "baseline_tpr": 0.82
+      },
+      {
+        "fpr": 0.84,
+        "train_tpr": 0.985,
+        "test_tpr": 0.9696,
+        "baseline_tpr": 0.84
+      },
+      {
+        "fpr": 0.86,
+        "train_tpr": 0.9872,
+        "test_tpr": 0.9748,
+        "baseline_tpr": 0.86
+      },
+      {
+        "fpr": 0.88,
+        "train_tpr": 0.9887,
+        "test_tpr": 0.9802,
+        "baseline_tpr": 0.88
+      },
+      {
+        "fpr": 0.9,
+        "train_tpr": 0.9903,
+        "test_tpr": 0.9854,
+        "baseline_tpr": 0.9
+      },
+      {
+        "fpr": 0.92,
+        "train_tpr": 0.9916,
+        "test_tpr": 0.9902,
+        "baseline_tpr": 0.92
+      },
+      {
+        "fpr": 0.94,
+        "train_tpr": 0.9925,
+        "test_tpr": 0.9957,
+        "baseline_tpr": 0.94
+      },
+      {
+        "fpr": 0.96,
+        "train_tpr": 0.9932,
+        "test_tpr": 0.9981,
+        "baseline_tpr": 0.96
+      },
+      {
+        "fpr": 0.98,
+        "train_tpr": 0.9941,
+        "test_tpr": 0.9998,
+        "baseline_tpr": 0.98
+      },
+      {
+        "fpr": 1.0,
+        "train_tpr": 1.0,
+        "test_tpr": 1.0,
+        "baseline_tpr": 1.0
+      }
+    ]
+  },
+  "global_slot_ratios": {
+    "0": 1.0535,
+    "1": 1.0343,
+    "2": 1.0187,
+    "3": 1.0041,
+    "4": 0.9916,
+    "5": 0.9797,
+    "6": 0.9697,
+    "7": 0.9606,
+    "8": 0.9525,
+    "9": 0.9436,
+    "10": 0.9356,
+    "11": 0.9281,
+    "12": 0.9208,
+    "13": 0.9139,
+    "14": 0.9082,
+    "15": 0.9037,
+    "16": 0.8995,
+    "17": 0.897,
+    "18": 0.8972,
+    "19": 0.8979,
+    "20": 0.898,
+    "21": 0.8956,
+    "22": 0.8953,
+    "23": 0.8943,
+    "24": 0.896,
+    "25": 0.9055,
+    "26": 0.9201,
+    "27": 0.9365,
+    "28": 0.95,
+    "29": 0.96,
+    "30": 0.968,
+    "31": 0.9735,
+    "32": 0.9778,
+    "33": 0.9786,
+    "34": 0.9796,
+    "35": 0.9797,
+    "36": 0.9806,
+    "37": 0.9777,
+    "38": 0.9762,
+    "39": 0.9728,
+    "40": 0.9719,
+    "41": 0.9721,
+    "42": 0.9739,
+    "43": 0.9753,
+    "44": 0.9796,
+    "45": 0.9849,
+    "46": 0.9905,
+    "47": 0.9957,
+    "48": 1.0005,
+    "49": 1.0062,
+    "50": 1.0116,
+    "51": 1.0137,
+    "52": 1.0148,
+    "53": 1.0092,
+    "54": 1.0074,
+    "55": 1.0057,
+    "56": 1.0069,
+    "57": 1.0112,
+    "58": 1.0173,
+    "59": 1.0212,
+    "60": 1.0206,
+    "61": 1.0163,
+    "62": 1.0076,
+    "63": 0.9938,
+    "64": 0.975,
+    "65": 0.959,
+    "66": 0.9465,
+    "67": 0.9323,
+    "68": 0.9224,
+    "69": 0.9191,
+    "70": 0.9303,
+    "71": 0.9517,
+    "72": 0.9752,
+    "73": 1.0016,
+    "74": 1.0337,
+    "75": 1.0674,
+    "76": 1.0939,
+    "77": 1.1102,
+    "78": 1.1178,
+    "79": 1.1227,
+    "80": 1.1267,
+    "81": 1.1291,
+    "82": 1.132,
+    "83": 1.1342,
+    "84": 1.1355,
+    "85": 1.1359,
+    "86": 1.1365,
+    "87": 1.1378,
+    "88": 1.1411,
+    "89": 1.1399,
+    "90": 1.1387,
+    "91": 1.132,
+    "92": 1.1216,
+    "93": 1.1061,
+    "94": 1.0896,
+    "95": 1.0705
+  },
+  "circle_map": {
+    "BBSR-01": 0,
+    "BBSR-02": 1,
+    "CUTTACK": 2,
+    "DHENKANAL": 3,
+    "PARADEEP": 4
+  },
+  "division_map": {
+    "AED": 0,
+    "ANED": 1,
+    "BAED": 2,
+    "BCDD-01": 3,
+    "BCDD-02": 4,
+    "BED": 5,
+    "CDD-1": 6,
+    "CDD-2": 7,
+    "CED": 8,
+    "DED": 9,
+    "JED": 10,
+    "KED-01": 11,
+    "KED-02": 12,
+    "KHD": 13,
+    "NED": 14,
+    "NYD": 15,
+    "PDP": 16,
+    "PED": 17,
+    "SED": 18,
+    "TED": 19
+  }
+}

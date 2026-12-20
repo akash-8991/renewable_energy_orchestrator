@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ot-gateway-sim
+  namespace: reo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ot-gateway-sim
+  template:
+    metadata:
+      labels:
+        app: ot-gateway-sim
+    spec:
+      serviceAccountName: reo-sa
+      containers:
+      - name: ot-gateway-sim
+        image: asia-south1-docker.pkg.dev/PROJECT_ID/reo-services/ot-gateway-sim:latest
+        ports:
+        - containerPort: 8010
+        envFrom:
+        - configMapRef:
+            name: reo-config
+        resources:
+          requests:
+            cpu: "200m"
+            memory: "256Mi"
+          limits:
+            cpu: "1"
+            memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ot-gateway-sim
+  namespace: reo
+spec:
+  type: ClusterIP
+  selector:
+    app: ot-gateway-sim
+  ports:
+  - port: 8010
+    targetPort: 8010

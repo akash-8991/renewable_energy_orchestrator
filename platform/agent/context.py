@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from models.canonical import Action, Asset, Battery, Constraint, Decision, Forecast, ObjectivePolicy
+from reo_common.statement1_model import get_forecast_kpi_snapshot
 from reo_common.twin import latest_readings_for_tenant
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -24,6 +25,8 @@ class EvidenceBundle:
     constraints: list[dict]
     objective_policy: dict
     actions: list[dict]
+    forecast_kpis: dict = field(default_factory=dict)
+    forecast_trajectory: dict = field(default_factory=dict)
     evidence_index: dict[str, dict] = field(default_factory=dict)
 
 
@@ -120,8 +123,63 @@ def build_evidence_bundle(db: Session, tenant_id: str, decision: Decision) -> Ev
         "n_plan_steps": len(decision.plan.get("steps", [])) if decision.plan else 0,
     }
 
+    # Build portfolio-level forecast trajectory & accuracy KPIs so every
+    # decision-making / reviewing agent can reason directly over forecast data
+    forecast_kpis = (decision.plan or {}).get("forecast_kpis") or get_forecast_kpi_snapshot()
+    by_time: dict[str, dict[str, float]] = {}
+    for f in forecasts:
+        vt = f["valid_time"]
+        slot = by_time.setdefault(vt, {"demand_q50": 0.0, "demand_q10": 0.0, "demand_q90": 0.0, "renewable_q50": 0.0, "price_q50": 0.0})
+        if f["variable"] == "demand":
+            if f["quantile"] == 0.5:
+                slot["demand_q50"] += f["value"]
+            elif f["quantile"] == 0.1:
+                slot["demand_q10"] += f["value"]
+            elif f["quantile"] == 0.9:
+                slot["demand_q90"] += f["value"]
+        elif f["variable"] in ("solar", "wind") and f["quantile"] == 0.5:
+            slot["renewable_q50"] += f["value"]
+        elif f["variable"] == "price" and f["quantile"] == 0.5:
+            slot["price_q50"] = f["value"]
+
+    horizon_points = []
+    peak_demand_kw = 0.0
+    peak_demand_time = None
+    deficit_hours = 0
+    max_spread_pct = 0.0
+    for vt in sorted(by_time.keys()):
+        s = by_time[vt]
+        net_load = s["demand_q50"] - s["renewable_q50"]
+        if net_load > 0:
+            deficit_hours += 1
+        if s["demand_q50"] > peak_demand_kw:
+            peak_demand_kw = s["demand_q50"]
+            peak_demand_time = vt
+        if s["demand_q50"] > 1e-6:
+            spread_pct = (s["demand_q90"] - s["demand_q10"]) / s["demand_q50"] * 100.0
+            max_spread_pct = max(max_spread_pct, spread_pct)
+        horizon_points.append({
+            "valid_time": vt,
+            "demand_kw": round(s["demand_q50"], 1),
+            "demand_q10_kw": round(s["demand_q10"], 1),
+            "demand_q90_kw": round(s["demand_q90"], 1),
+            "renewable_kw": round(s["renewable_q50"], 1),
+            "net_load_kw": round(net_load, 1),
+            "price_gbp_mwh": round(s["price_q50"], 2),
+        })
+
+    forecast_trajectory = {
+        "n_steps": len(horizon_points),
+        "peak_demand_kw": round(peak_demand_kw, 1),
+        "peak_demand_time": peak_demand_time,
+        "deficit_hours": deficit_hours,
+        "max_demand_uncertainty_spread_pct": round(max_spread_pct, 1),
+        "next_6_steps": horizon_points[:6],
+    }
+
     return EvidenceBundle(
         decision=decision_dict, telemetry=telemetry, forecasts=forecasts, assets=assets,
         batteries=batteries, constraints=constraints, objective_policy=policy_dict, actions=actions,
+        forecast_kpis=forecast_kpis, forecast_trajectory=forecast_trajectory,
         evidence_index=index,
     )

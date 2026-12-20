@@ -14,6 +14,7 @@ import Login from "./pages/Login";
 import PlatformOperations from "./pages/PlatformOperations";
 import PolicyStudio from "./pages/PolicyStudio";
 import PortfolioOperations from "./pages/PortfolioOperations";
+import SignalChat from "./pages/SignalChat";
 import SimulationLab from "./pages/SimulationLab";
 import SsoCallback from "./pages/SsoCallback";
 import TenantAdministration from "./pages/TenantAdministration";
@@ -37,7 +38,8 @@ function AppRoutes() {
           </RequireAuth>
         }
       >
-        <Route path="/" element={<Navigate to="/portfolio" replace />} />
+        <Route path="/" element={<Navigate to="/chat" replace />} />
+        <Route path="/chat" element={<SignalChat />} />
         <Route path="/portfolio" element={<PortfolioOperations />} />
         <Route path="/decisions" element={<DecisionCentre />} />
         <Route path="/customers" element={<CustomerDecisions />} />

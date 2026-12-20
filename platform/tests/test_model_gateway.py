@@ -76,3 +76,43 @@ def test_provider_level_failure_fails_closed_not_uncaught():
     # retries once (2 attempts total) before failing closed, same as a
     # schema-invalid response would.
     assert gateway.calls == 2
+
+
+def test_gemini_gateway_initialization(monkeypatch):
+    from reo_common.model_gateway import GeminiModelGateway
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    gateway = GeminiModelGateway()
+    assert gateway.provider_name == "gemini"
+    assert gateway.model_name == "gemini-2.5-flash"
+    assert "generativelanguage.googleapis.com" in str(gateway._client.base_url)
+    assert gateway._client.api_key == "test-gemini-key"
+
+
+def test_gemini_gateway_google_api_key_fallback(monkeypatch):
+    from reo_common.model_gateway import GeminiModelGateway
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
+    gateway = GeminiModelGateway()
+    assert gateway.provider_name == "gemini"
+    assert gateway._client.api_key == "test-google-key"
+
+
+def test_get_model_gateway_gemini_selection(monkeypatch):
+    from reo_common.config import get_settings
+    from reo_common.model_gateway import get_model_gateway, GeminiModelGateway, MockModelGateway
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "model_provider", "gemini")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+
+    gateway = get_model_gateway()
+    assert isinstance(gateway, GeminiModelGateway)
+    assert gateway.provider_name == "gemini"
+
+    # When no key is available, should log a warning and fall back to MockModelGateway
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.setattr(settings, "gemini_api_key", None)
+    fallback_gateway = get_model_gateway()
+    assert isinstance(fallback_gateway, MockModelGateway)
+

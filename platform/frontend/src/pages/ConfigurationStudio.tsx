@@ -135,14 +135,12 @@ export default function ConfigurationStudio() {
         <div className="card">
           <h3>Identity provider (SSO)</h3>
           <p className="card-help">
-            {form.sso_available
-              ? "An OIDC identity provider is configured for this deployment. Choose whether this tenant's users may log in via SSO, in addition to email and password."
-              : "No OIDC identity provider is configured for this deployment (OIDC_ISSUER is unset), so this setting has no effect until one is."}
+            Choose whether this tenant's users may log in via Single Sign-On (SSO). Disabled by default. When enabled, users can authenticate via the enterprise Identity Provider in addition to email and password.
           </p>
           <div className="card-body">
             <label className="check">
               <input type="checkbox" checked={form.sso_enabled} disabled={!form.sso_available} onChange={(e) => set("sso_enabled", e.target.checked)} />
-              Enable SSO login for this tenant
+              Enable SSO login for this tenant (Disabled by default)
             </label>
           </div>
         </div>

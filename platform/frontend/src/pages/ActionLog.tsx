@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import Badge from "../components/Badge";
 
@@ -94,7 +95,7 @@ export default function ActionLog() {
         <table>
           <thead>
             <tr>
-              <th>Started</th><th>Type</th><th>Asset</th><th>Qty</th><th>Risk</th><th>Ticket Status</th><th>Decision Cycle</th><th>Reason</th>
+              <th>Started</th><th>Type</th><th>Asset</th><th>Qty</th><th>Risk</th><th>Ticket Status</th><th>Decision Cycle</th><th>Reason</th><th>Assistant</th>
             </tr>
           </thead>
           <tbody>
@@ -108,6 +109,11 @@ export default function ActionLog() {
                 <td><Badge text={t.ticket_status} /></td>
                 <td className="mono muted" style={{ fontSize: 12 }}>{t.decision_cycle_id}</td>
                 <td className="muted" style={{ fontSize: 13, whiteSpace: "nowrap" }}>{t.reason || ""}</td>
+                <td>
+                  <Link to={`/chat?decision_id=${t.decision_id}`} style={{ fontSize: 13, fontWeight: 600 }}>
+                    Explain ✨
+                  </Link>
+                </td>
               </tr>
             ))}
           </tbody>

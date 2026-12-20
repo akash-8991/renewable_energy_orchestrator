@@ -44,6 +44,8 @@ class OperatorExplanation(BaseModel):
 def explain(gateway: ModelGateway, bundle: EvidenceBundle, tenant_id: str, correlation_id: str) -> OperatorExplanation:
     evidence = {
         "decision_summary": bundle.decision,
+        "forecast_kpis": bundle.forecast_kpis,
+        "forecast_trajectory": bundle.forecast_trajectory,
         "actions_proposed": bundle.actions,
         "objective_policy": bundle.objective_policy,
     }

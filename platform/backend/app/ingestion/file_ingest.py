@@ -91,10 +91,19 @@ def parse_telemetry_file(filename: str, content: bytes) -> list[dict]:
 
 def publish_readings(bus: EventBus, tenant_id: str, readings: list[dict], lineage_id: str | None = None) -> str:
     lineage_id = lineage_id or new_correlation_id("ing")
-    for reading in readings:
-        event = CloudEvent(
-            type="reo.telemetry.reading", source="file-ingestion", tenant_id=tenant_id,
-            data=reading, correlation_id=lineage_id,
+    events = [
+        CloudEvent(
+            type="reo.telemetry.reading",
+            source="file-ingestion",
+            tenant_id=tenant_id,
+            data=reading,
+            correlation_id=lineage_id,
         )
-        bus.publish(STREAM_TELEMETRY, event)
+        for reading in readings
+    ]
+    if hasattr(bus, "publish_many"):
+        bus.publish_many(STREAM_TELEMETRY, events, batch_size=2000)
+    else:
+        for event in events:
+            bus.publish(STREAM_TELEMETRY, event)
     return lineage_id

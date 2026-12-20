@@ -9,22 +9,31 @@ review. Every decision is audit-logged."""
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import io
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
+from fastapi.responses import Response
 from pydantic import BaseModel
 from reo_common.forecast_ml import (
-    PROPOSED_CRITERIA, effective_criteria, model_summary, train_tenant_models, validate_criteria,
+    PROPOSED_CRITERIA, effective_criteria, model_summary, physics_mean_kw, train_tenant_models, validate_criteria,
 )
 from reo_common.platform_settings import get_or_create_platform_settings
 from reo_common.security import AuthContext
-from sqlalchemy import select
+from reo_common.statement1_model import (
+    STATEMENT1_MODEL_VERSION, get_forecast_kpi_snapshot, get_statement1_summary, predict_demand_with_band,
+)
+from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
-from models.canonical import Asset, ForecastModel
+from models.canonical import Asset, Forecast, ForecastModel
 from output.audit import append_audit_event
 
 from ..deps import db_session, require_permission
+from ..services.live_forecasting import (
+    EXCEL_MAX_DATA_ROWS, clear_tenant_live_forecast, export_forecast_file, get_export_meta,
+    load_tenant_live_forecast, run_live_forecast_on_upload,
+)
 
 router = APIRouter(prefix="/forecasting", tags=["forecasting"])
 
@@ -155,3 +164,258 @@ def retrain_now(
     )
     db.commit()
     return _view(db, ctx.tenant_id)
+
+
+def _get_test_upload_state(db: Session, tenant_id: str) -> dict | None:
+    row = get_or_create_platform_settings(db, tenant_id)
+    fc = row.forecast_criteria if isinstance(row.forecast_criteria, dict) else {}
+    info = fc.get("test_data_upload")
+    return info if isinstance(info, dict) and info.get("uploaded") else None
+
+
+@router.get("/statement1")
+def get_statement1_report(
+    ctx: AuthContext = Depends(require_permission("read:dashboard")),
+    db: Session = Depends(db_session),
+) -> dict:
+    """Return the trained Statement 1 forecasting KPIs (WAPE, MPE, MAE, RMSE),
+    model comparisons (LightGBM vs Ridge vs STLW baseline), ROC-AUC curve
+    (Train vs Test/Validation), hyperparameter tuning trials, and validation
+    actual-vs-forecast series.
+
+    Test-period forecasts (`test_chart_series`, `test_summary`) are gated and
+    computed live by running `statement1_lgbm.txt` when test/consumption data
+    is uploaded for this tenant."""
+    summary = get_statement1_summary()
+    if summary is None:
+        return {"available": False, "test_data_uploaded": False, "test_data_info": None, "kpi_snapshot": get_forecast_kpi_snapshot()}
+
+    test_info = _get_test_upload_state(db, ctx.tenant_id)
+    live_payload = load_tenant_live_forecast(ctx.tenant_id) if test_info is not None else None
+    test_uploaded = test_info is not None and live_payload is not None
+
+    payload = {
+        "available": True,
+        **summary,
+        "test_data_uploaded": test_uploaded,
+        "test_data_info": (live_payload.get("test_data_info") if live_payload else None) if test_uploaded else None,
+        "uploaded_metrics": (live_payload.get("uploaded_metrics") if live_payload else None) if test_uploaded else None,
+        "kpi_snapshot": get_forecast_kpi_snapshot(),
+    }
+    if test_uploaded and live_payload is not None:
+        payload["test_chart_series"] = live_payload.get("test_chart_series") or []
+        payload["test_summary"] = live_payload.get("test_summary")
+        if live_payload.get("roc_auc"):
+            payload["roc_auc"] = live_payload["roc_auc"]
+    else:
+        payload["test_chart_series"] = []
+        payload["test_summary"] = None
+    return payload
+
+
+@router.post("/test-data/upload")
+async def upload_test_data(
+    file: UploadFile = File(...),
+    ctx: AuthContext = Depends(require_permission("read:dashboard")),
+    db: Session = Depends(db_session),
+) -> dict:
+    """Upload a new consumption load / test dataset (.parquet or .csv), run
+    live LightGBM inference, compute fresh forecasts (+ live WAPE, MPE, and
+    Test ROC-AUC when actuals are included), and update the Dashboard."""
+    filename = file.filename or "test_data.csv"
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Uploaded file is empty.")
+
+    try:
+        live_payload = run_live_forecast_on_upload(
+            tenant_id=ctx.tenant_id,
+            filename=filename,
+            raw_bytes=raw,
+            uploaded_by=ctx.email,
+        )
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, f"Live forecasting failed: {exc}") from exc
+
+    upload_info = live_payload["test_data_info"]
+    row = get_or_create_platform_settings(db, ctx.tenant_id)
+    fc = dict(row.forecast_criteria) if isinstance(row.forecast_criteria, dict) else {}
+    fc["test_data_upload"] = upload_info
+    row.forecast_criteria = fc
+    row.updated_by = ctx.email
+    db.flush()
+    append_audit_event(
+        db, tenant_id=ctx.tenant_id, actor_id=ctx.user_id, actor_label=ctx.email,
+        event_type="forecast.test_data_uploaded",
+        payload={
+            "filename": filename,
+            "row_count": upload_info["row_count"],
+            "n_feeders": upload_info["n_feeders"],
+            "has_actuals": upload_info["has_actuals"],
+        },
+    )
+    db.commit()
+    return get_statement1_report(ctx=ctx, db=db)
+
+
+@router.delete("/test-data")
+def clear_test_data(
+    ctx: AuthContext = Depends(require_permission("read:dashboard")),
+    db: Session = Depends(db_session),
+) -> dict:
+    """Clear uploaded test data & live forecast results so test-period forecasting returns to gated idle state."""
+    clear_tenant_live_forecast(ctx.tenant_id)
+    row = get_or_create_platform_settings(db, ctx.tenant_id)
+    fc = dict(row.forecast_criteria) if isinstance(row.forecast_criteria, dict) else {}
+    fc.pop("test_data_upload", None)
+    row.forecast_criteria = fc
+    row.updated_by = ctx.email
+    db.flush()
+    append_audit_event(
+        db, tenant_id=ctx.tenant_id, actor_id=ctx.user_id, actor_label=ctx.email,
+        event_type="forecast.test_data_cleared",
+        payload={},
+    )
+    db.commit()
+    return get_statement1_report(ctx=ctx, db=db)
+
+
+@router.get("/export/meta")
+def forecast_export_meta(
+    scope: str = Query("auto", pattern="^(auto|test|validation)$"),
+    max_rows: int = Query(EXCEL_MAX_DATA_ROWS, ge=100, le=1_048_575),
+    ctx: AuthContext = Depends(require_permission("read:dashboard")),
+) -> dict:
+    """Return row count and exact `<YYYY-MM-DD>_<File_No.>` filenames for CSV / Excel export."""
+    return get_export_meta(ctx.tenant_id, scope=scope, max_rows_per_excel=max_rows)
+
+
+@router.get("/export")
+def download_forecast_export(
+    format: str = Query("csv", pattern="^(csv|xlsx|excel)$"),
+    scope: str = Query("auto", pattern="^(auto|test|validation)$"),
+    part: int | None = Query(None, ge=1),
+    max_rows: int = Query(EXCEL_MAX_DATA_ROWS, ge=100, le=1_048_575),
+    ctx: AuthContext = Depends(require_permission("read:dashboard")),
+) -> Response:
+    """Download forecast data as CSV (`<YYYY-MM-DD>_1.csv`) or Excel
+    (`<YYYY-MM-DD>_1.xlsx`, or multi-file `<YYYY-MM-DD>_1.xlsx`..`_N.xlsx`
+    bundled as a ZIP when exceeding Excel's row limit)."""
+    try:
+        content, media_type, filename = export_forecast_file(
+            ctx.tenant_id, fmt=format, scope=scope, part=part, max_rows_per_excel=max_rows,
+        )
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    return Response(
+        content=content,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Export-Filename": filename,
+        },
+    )
+
+
+class PortfolioForecastPoint(BaseModel):
+    valid_time: str
+    forecast_generation_kw: float
+    forecast_demand_kw: float
+    forecast_demand_q10_kw: float
+    forecast_demand_q90_kw: float
+    model_version: str
+
+
+@router.get("/series", response_model=list[PortfolioForecastPoint])
+def get_portfolio_forecast_series(
+    hours: int = Query(24, ge=1, le=72),
+    ctx: AuthContext = Depends(require_permission("read:dashboard")),
+    db: Session = Depends(db_session),
+) -> list[PortfolioForecastPoint]:
+    """Return portfolio-level forecasted generation & demand (q10/q50/q90) over
+    the next `hours` hours for overlaying directly on the Dashboard trend chart.
+    Uses the latest persisted Forecast bundle when available, falling back to
+    the Statement 1 LightGBM-calibrated demand profile + physics solar/wind."""
+    latest_issue = db.execute(
+        select(Forecast.issue_time)
+        .where(Forecast.tenant_id == ctx.tenant_id)
+        .order_by(desc(Forecast.issue_time))
+        .limit(1)
+    ).scalar_one_or_none()
+
+    if latest_issue is not None:
+        rows = db.execute(
+            select(Forecast)
+            .where(Forecast.tenant_id == ctx.tenant_id, Forecast.issue_time == latest_issue)
+            .order_by(Forecast.valid_time.asc())
+        ).scalars().all()
+        by_time: dict[str, dict] = {}
+        for r in rows:
+            key = r.valid_time.isoformat()
+            slot = by_time.setdefault(key, {
+                "gen": 0.0, "dem": 0.0, "dem_q10": 0.0, "dem_q90": 0.0, "mv": r.model_version,
+            })
+            if r.variable in ("solar", "wind") and r.quantile == 0.5:
+                slot["gen"] += r.value
+            elif r.variable == "demand":
+                if r.quantile == 0.5:
+                    slot["dem"] += r.value
+                    slot["mv"] = r.model_version
+                elif r.quantile == 0.1:
+                    slot["dem_q10"] += r.value
+                elif r.quantile == 0.9:
+                    slot["dem_q90"] += r.value
+        if by_time:
+            out = [
+                PortfolioForecastPoint(
+                    valid_time=vt,
+                    forecast_generation_kw=round(s["gen"], 1),
+                    forecast_demand_kw=round(s["dem"], 1),
+                    forecast_demand_q10_kw=round(s["dem_q10"], 1),
+                    forecast_demand_q90_kw=round(s["dem_q90"], 1),
+                    model_version=s["mv"],
+                )
+                for vt, s in sorted(by_time.items())
+            ]
+            return out[:hours]
+
+    # Live fallback projection using active portfolio assets + Statement 1 trained model
+    assets = db.execute(
+        select(Asset).where(Asset.tenant_id == ctx.tenant_id, Asset.effective_to.is_(None))
+    ).scalars().all()
+    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    out: list[PortfolioForecastPoint] = []
+    for step in range(1, hours + 1):
+        vt = now + timedelta(hours=step)
+        gen_kw = 0.0
+        dem_q50 = 0.0
+        dem_q10 = 0.0
+        dem_q90 = 0.0
+        mv = "baseline-v1"
+        for a in assets:
+            if a.asset_type in ("solar", "wind"):
+                gen_kw += physics_mean_kw(a.asset_type, a.rated_capacity_kw, vt)
+            elif a.asset_type == "consumer":
+                s1 = predict_demand_with_band(a.rated_capacity_kw, vt, lead_hours=float(step))
+                if s1 is not None:
+                    q10, q50, q90 = s1
+                    dem_q10 += q10
+                    dem_q50 += q50
+                    dem_q90 += q90
+                    mv = STATEMENT1_MODEL_VERSION
+                else:
+                    base = physics_mean_kw("demand", a.rated_capacity_kw, vt)
+                    dem_q50 += base
+                    dem_q10 += base * 0.88
+                    dem_q90 += base * 1.12
+        out.append(PortfolioForecastPoint(
+            valid_time=vt.isoformat(),
+            forecast_generation_kw=round(gen_kw, 1),
+            forecast_demand_kw=round(dem_q50, 1),
+            forecast_demand_q10_kw=round(dem_q10, 1),
+            forecast_demand_q90_kw=round(dem_q90, 1),
+            model_version=mv,
+        ))
+    return out

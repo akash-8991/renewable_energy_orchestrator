@@ -116,8 +116,22 @@ def run_forever() -> None:
         log.info("connector polling disabled (CONNECTOR_POLL_SECONDS=%s)", interval)
         return
     bus = EventBus()
+    lock_key = "reo:lock:connector_poller"
+    lock_ttl = max(int(interval), 30)
     log.info("connector poller started, interval=%ss", interval)
     while not _stop_event.is_set():
+        acquired = False
+        try:
+            # Distributed lock prevents duplicate poll passes across scaled Cloud Run instances
+            acquired = bool(bus._redis.set(lock_key, "1", nx=True, ex=lock_ttl))
+        except Exception:
+            acquired = True  # If redis lock check fails, fall back to polling safely
+
+        if not acquired:
+            log.debug("another instance holds poller lock; skipping this tick")
+            _stop_event.wait(interval)
+            continue
+
         try:
             poll_once(bus)
         except Exception:

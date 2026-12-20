@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import Badge from "../components/Badge";
 
@@ -25,7 +26,7 @@ export default function LiveSignalMonitor() {
         <div className="table-scroll">
         <table>
           <thead>
-            <tr><th>Updated</th><th>Asset</th><th>Command</th><th>Setpoint</th><th>State</th><th>History</th></tr>
+            <tr><th>Updated</th><th>Asset</th><th>Command</th><th>Setpoint</th><th>State</th><th>History</th><th>Action</th></tr>
           </thead>
           <tbody>
             {data.map((s) => (
@@ -37,6 +38,11 @@ export default function LiveSignalMonitor() {
                 <td><Badge text={s.state} /></td>
                 <td className="muted" style={{ fontSize: 12 }}>
                   {s.state_history.map((h) => h.state).join(" → ")}
+                </td>
+                <td>
+                  <Link to={`/chat?signal_id=${s.id}`} style={{ fontSize: 13, fontWeight: 600 }}>
+                    Explain ✨
+                  </Link>
                 </td>
               </tr>
             ))}

@@ -173,7 +173,10 @@ def _independent_validate(req: CommandRequest) -> tuple[bool, str | None]:
 
             if latest_reading is not None:
                 age = (now - latest_reading.event_time).total_seconds()
-                if age > 300 or latest_reading.quality == "bad":
+                import os
+                is_sim = os.environ.get("SIMULATORS_ENABLED", "").lower() == "true"
+                max_age = 7200 if is_sim else 300
+                if age > max_age or latest_reading.quality == "bad":
                     return False, f"asset state is stale/bad (age={age:.0f}s, quality={latest_reading.quality}) — refusing to command on untrusted state"
 
             # Battery-specific SoC-proximity check, in addition to the

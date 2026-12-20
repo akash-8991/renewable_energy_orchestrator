@@ -1,6 +1,14 @@
 import axios from "axios";
 
-const baseURL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const isLocal =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1");
+
+const baseURL =
+  (typeof window !== "undefined" && (window as any).__REO_CONFIG__?.apiUrl) ||
+  import.meta.env.VITE_API_BASE_URL ||
+  (isLocal ? "http://localhost:8000" : "");
 export const apiBaseUrl = baseURL;
 
 export const api = axios.create({ baseURL });

@@ -73,7 +73,14 @@ class EventBus:
         # long a call waits, not the socket — otherwise redis-py's default
         # socket timeout fires first and surfaces as a spurious TimeoutError
         # on every empty poll.
-        self._redis = redis.from_url(redis_url or settings.redis_url, decode_responses=True, socket_timeout=None)
+        self._redis = redis.from_url(
+            redis_url or settings.redis_url,
+            decode_responses=True,
+            socket_timeout=15.0,
+            socket_connect_timeout=5.0,
+            socket_keepalive=True,
+            retry_on_timeout=True,
+        )
 
     def publish(self, stream: str, event: CloudEvent) -> str:
         # Capped (approximately — Redis trims whole nodes, which is cheap) so a
@@ -83,6 +90,28 @@ class EventBus:
             stream, {"payload": json.dumps(event.to_dict())},
             maxlen=STREAM_MAXLEN.get(stream, DEFAULT_STREAM_MAXLEN), approximate=True,
         )
+
+    def publish_many(self, stream: str, events: list[CloudEvent], batch_size: int = 1000) -> str:
+        """Publish many events efficiently in pipelined batches instead of
+        making a separate network round-trip for every single reading."""
+        if not events:
+            return ""
+        maxlen = STREAM_MAXLEN.get(stream, DEFAULT_STREAM_MAXLEN)
+        last_id = ""
+        for i in range(0, len(events), batch_size):
+            chunk = events[i : i + batch_size]
+            pipe = self._redis.pipeline(transaction=False)
+            for ev in chunk:
+                pipe.xadd(
+                    stream,
+                    {"payload": json.dumps(ev.to_dict())},
+                    maxlen=maxlen,
+                    approximate=True,
+                )
+            results = pipe.execute()
+            if results:
+                last_id = str(results[-1])
+        return last_id
 
     def ensure_group(self, stream: str, group: str) -> None:
         try:

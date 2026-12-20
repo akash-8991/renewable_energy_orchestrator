@@ -78,7 +78,10 @@ def _recover_pending(bus: EventBus, group: str, consumer: str) -> int:
     only ever asks for *new* entries (">"), so without this they would sit
     in the group's pending list forever and the readings would be lost."""
     recovered = 0
-    while not _stop_event.is_set():
+    max_batches = 10
+    batch_count = 0
+    while not _stop_event.is_set() and batch_count < max_batches:
+        batch_count += 1
         resp = bus._redis.xreadgroup(group, consumer, {STREAM_TELEMETRY: "0"}, count=200)  # noqa: SLF001
         entries = [(entry_id, fields) for _name, batch in (resp or []) for entry_id, fields in batch]
         if not entries:
@@ -154,8 +157,18 @@ def _process_events(bus: EventBus, group: str, events: list) -> int:
 def run_forever(consumer_name: str = "api-ingestion-1") -> None:
     bus = EventBus()
     group = "api-ingestion"
-    bus.ensure_group(STREAM_TELEMETRY, group)
-    log.info("telemetry ingestion consumer started (group=%s consumer=%s)", group, consumer_name)
+    while not _stop_event.is_set():
+        try:
+            bus.ensure_group(STREAM_TELEMETRY, group)
+            log.info("telemetry ingestion consumer started (group=%s consumer=%s)", group, consumer_name)
+            break
+        except Exception as exc:
+            log.warning("telemetry consumer waiting for Redis connection: %s", exc)
+            _stop_event.wait(2)
+
+    if _stop_event.is_set():
+        return
+
     try:
         recovered = _recover_pending(bus, group, consumer_name)
         if recovered:
@@ -166,7 +179,7 @@ def run_forever(consumer_name: str = "api-ingestion-1") -> None:
         try:
             n = _process_batch(bus, group, consumer_name)
             if n:
-                log.debug("persisted %d telemetry readings", n)
+                log.info("persisted %d telemetry readings", n)
         except Exception:
             log.exception("telemetry consumer loop error, retrying")
             _stop_event.wait(2)

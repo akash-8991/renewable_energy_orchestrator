@@ -159,7 +159,12 @@ def get_portfolio_trend(
     # asset down to its own average power per bucket; stage 2 sums those
     # per-asset averages across assets of the same type, which is the actual
     # portfolio-level total this endpoint is supposed to report.
-    bucket = func.time_bucket(text(f"interval '{bucket_minutes} minutes'"), Telemetry.event_time).label("bucket")
+    # Standard PostgreSQL date_bin (supported across Postgres 14+ / Cloud SQL)
+    bucket = func.date_bin(
+        text(f"interval '{bucket_minutes} minutes'"),
+        Telemetry.event_time,
+        text("timestamp '2000-01-01 00:00:00+00'"),
+    ).label("bucket")
     per_asset_bucket = (
         select(
             bucket, Asset.asset_type.label("asset_type"), Telemetry.asset_id,

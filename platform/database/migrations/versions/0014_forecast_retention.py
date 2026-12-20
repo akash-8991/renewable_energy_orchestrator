@@ -14,6 +14,7 @@ Create Date: 2026-10-04 15:00:00.000000
 from typing import Sequence, Union
 
 from alembic import op
+import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = '0014'
@@ -23,8 +24,20 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    op.execute("SELECT add_retention_policy('forecasts', INTERVAL '90 days', if_not_exists => TRUE);")
+    conn = op.get_bind()
+    res = conn.execute(
+        sa.text("SELECT 1 FROM pg_extension WHERE extname = 'timescaledb'")
+    ).scalar()
+    if res:
+        op.execute("SELECT add_retention_policy('forecasts', INTERVAL '90 days', if_not_exists => TRUE);")
+    else:
+        print("Notice: timescaledb extension not active; skipping hypertable retention policy.")
 
 
 def downgrade() -> None:
-    op.execute("SELECT remove_retention_policy('forecasts', if_exists => TRUE);")
+    conn = op.get_bind()
+    res = conn.execute(
+        sa.text("SELECT 1 FROM pg_extension WHERE extname = 'timescaledb'")
+    ).scalar()
+    if res:
+        op.execute("SELECT remove_retention_policy('forecasts', if_exists => TRUE);")

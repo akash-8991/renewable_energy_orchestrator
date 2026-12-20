@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
 const NAV = [
+  { to: "/chat", label: "Signal Assistant" },
   { to: "/portfolio", label: "Portfolio Operations" },
   { to: "/decisions", label: "Decision Centre" },
   { to: "/customers", label: "Customers" },

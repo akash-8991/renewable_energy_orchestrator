@@ -24,14 +24,14 @@ data quality is poor, and that judgement depends on your assessment being honest
 
 
 def assess(gateway: ModelGateway, bundle: EvidenceBundle, tenant_id: str, correlation_id: str) -> AgentEnvelope:
-    stale = [t for t in bundle.telemetry if t["freshness"] != "fresh"]
+    stale = [t for t in bundle.telemetry if t.get("freshness") != "fresh"]
     evidence = {
         "telemetry_snapshot": bundle.telemetry,
         "summary": {
             "total_readings": len(bundle.telemetry),
             "stale_or_bad_readings": len(stale),
-            "distinct_assets_reporting": len({t["asset_id"] for t in bundle.telemetry}),
-            "distinct_metrics": sorted({t["metric"] for t in bundle.telemetry}),
+            "distinct_assets_reporting": len({t.get("asset_id") for t in bundle.telemetry if t.get("asset_id")}),
+            "distinct_metrics": sorted({t.get("metric") for t in bundle.telemetry if t.get("metric")}),
         },
     }
     return run_agent(

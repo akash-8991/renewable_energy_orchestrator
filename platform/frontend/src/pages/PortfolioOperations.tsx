@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../api/client";
 import Badge from "../components/Badge";
 import DecisionSummary from "../components/DecisionSummary";
+import ForecastingDashboardSection from "../components/ForecastingDashboardSection";
 import PortfolioTrendChart from "../components/PortfolioTrendChart";
 
 interface AssetSnapshot {
@@ -151,6 +152,8 @@ export default function PortfolioOperations() {
               </div>
 
               <PortfolioTrendChart />
+
+              <ForecastingDashboardSection />
 
               <DecisionSummary />
 

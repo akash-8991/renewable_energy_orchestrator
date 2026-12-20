@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import boto3
+from botocore.client import Config
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from output.audit import append_audit_event
@@ -49,9 +50,11 @@ def _presigned_url(object_key: str) -> str:
     # generated URL differs, and that host must be one the caller (a
     # browser, not this container) can actually reach.
     public_endpoint = settings.s3_public_endpoint_url or settings.s3_endpoint_url
+    sig_ver = "s3" if ("storage.googleapis.com" in (public_endpoint or "")) else getattr(settings, "s3_signature_version", "s3")
+    cfg = Config(signature_version=sig_ver, s3={"addressing_style": "virtual"})
     client = boto3.client(
         "s3", endpoint_url=public_endpoint, aws_access_key_id=settings.s3_access_key,
-        aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region,
+        aws_secret_access_key=settings.s3_secret_key, region_name=settings.s3_region, config=cfg,
     )
     return client.generate_presigned_url(
         "get_object", Params={"Bucket": settings.s3_bucket_exports, "Key": object_key}, ExpiresIn=3600

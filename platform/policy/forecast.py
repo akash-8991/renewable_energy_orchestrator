@@ -40,6 +40,7 @@ from reo_common.forecast_ml import (
     ML_MODEL_VERSION, PHYSICS_MODEL_VERSION, VARIABLES, EffectiveCriteria, TrainedModel,
     solar_diurnal_factor, wind_power_factor,
 )
+from reo_common.statement1_model import STATEMENT1_MODEL_VERSION, predict_demand_with_band
 
 from live_weather import LiveWeatherForecast
 
@@ -55,6 +56,7 @@ class ForecastPoint:
     unit: str
     used_live_weather: bool = False
     used_ml: bool = False
+    model_version_override: str | None = None
 
 
 # the physics curves live in reo_common.forecast_ml (shared with the ML trainer, which builds on them)
@@ -114,6 +116,22 @@ def forecast_asset(
             base = 0.5 + 0.3 * math.sin(math.pi * (hour - 7) / 12) ** 2
             mean_kw = asset.rated_capacity_kw * base
             unit = "kW"
+            # Use Statement 1 LightGBM-trained demand model whenever available
+            # (unless the operator explicitly locked criteria to "physics" only)
+            allow_s1 = criteria is None or criteria.model_mode != "physics"
+            if ml_model is None and allow_s1:
+                s1_pred = predict_demand_with_band(
+                    asset.rated_capacity_kw, valid_time, band_scale=band_scale, lead_hours=lead_hours,
+                )
+                if s1_pred is not None:
+                    q10_v, q50_v, q90_v = s1_pred
+                    for q, val in ((0.1, q10_v), (0.5, q50_v), (0.9, q90_v)):
+                        points.append(ForecastPoint(
+                            valid_time=valid_time, quantile=q, value=val, unit=unit,
+                            used_live_weather=False, used_ml=True,
+                            model_version_override=STATEMENT1_MODEL_VERSION,
+                        ))
+                    continue
         elif asset.asset_type == "grid_interconnection":
             mean_kw = 65.0 + 20 * math.sin(math.pi * (hour - 6) / 12)  # price forecast, GBP/MWh, reuses the kw-named var
             unit = "GBP/MWh"
@@ -183,8 +201,11 @@ def generate_and_persist_forecasts(
                     quantile=point.quantile,
                     value=point.value,
                     unit=point.unit,
-                    model_version=ML_MODEL_VERSION if point.used_ml else (LIVE_WEATHER_MODEL_VERSION if point.used_live_weather else MODEL_VERSION),
-                    is_fallback=fell_back,
+                    model_version=(
+                        point.model_version_override
+                        or (ML_MODEL_VERSION if point.used_ml else (LIVE_WEATHER_MODEL_VERSION if point.used_live_weather else MODEL_VERSION))
+                    ),
+                    is_fallback=fell_back and not point.used_ml,
                 )
             )
     db.add_all(rows)

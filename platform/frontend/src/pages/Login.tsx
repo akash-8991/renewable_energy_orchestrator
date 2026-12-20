@@ -1,4 +1,4 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiBaseUrl } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -11,6 +11,32 @@ export default function Login() {
   const [password, setPassword] = useState("Password123!");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [ssoEnabled, setSsoEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("error");
+    if (err) setError(err);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (!tenantSlug.trim()) {
+      setSsoEnabled(false);
+      return;
+    }
+    fetch(`${apiBaseUrl}/auth/sso/status?tenant_slug=${encodeURIComponent(tenantSlug.trim())}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (active) setSsoEnabled(Boolean(data.sso_enabled));
+      })
+      .catch(() => {
+        if (active) setSsoEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tenantSlug]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -66,11 +92,24 @@ export default function Login() {
           <button
             type="button"
             className="secondary"
-            style={{ width: "100%", marginTop: 10 }}
-            onClick={() => { window.location.href = `${apiBaseUrl}/auth/sso/login?tenant_slug=${encodeURIComponent(tenantSlug)}`; }}
+            disabled={ssoEnabled === false}
+            title={ssoEnabled === false ? "SSO is disabled for this tenant in Configuration Studio settings" : "Log in via Enterprise Single Sign-On"}
+            style={{ width: "100%", marginTop: 10, opacity: ssoEnabled === false ? 0.6 : 1 }}
+            onClick={() => {
+              if (ssoEnabled === false) {
+                setError("SSO login is disabled for this tenant. A Tenant Admin can enable it under Configuration Studio in Settings.");
+                return;
+              }
+              window.location.href = `${apiBaseUrl}/auth/sso/login?tenant_slug=${encodeURIComponent(tenantSlug)}`;
+            }}
           >
-            Log in with SSO
+            {ssoEnabled === false ? "Log in with SSO (Disabled in Settings)" : "Log in with SSO"}
           </button>
+          {ssoEnabled === false && (
+            <p className="muted" style={{ fontSize: 11, marginTop: 6, marginBottom: 0, textAlign: "center" }}>
+              SSO is disabled by default. Enable it in Configuration Studio.
+            </p>
+          )}
           <p className="muted" style={{ fontSize: 13, marginTop: 16, marginBottom: 0 }}>
             Demo credentials are pre-filled for this evaluation environment.
           </p>

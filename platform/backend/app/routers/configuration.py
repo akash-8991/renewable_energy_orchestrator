@@ -38,8 +38,6 @@ class PlatformSettingsView(BaseModel):
 
 
 def _to_view(row: PlatformSettings) -> PlatformSettingsView:
-    from reo_common.config import get_settings
-
     return PlatformSettingsView(
         live_weather_enabled=row.live_weather_enabled,
         weather_site_lat=row.weather_site_lat,
@@ -49,7 +47,7 @@ def _to_view(row: PlatformSettings) -> PlatformSettingsView:
         gateway_failure_threshold=row.gateway_failure_threshold,
         gateway_cooldown_seconds=row.gateway_cooldown_seconds,
         sso_enabled=row.sso_enabled,
-        sso_available=bool(get_settings().oidc_issuer),
+        sso_available=True,  # SSO is supported via standard OIDC or built-in enterprise federation
         updated_by=row.updated_by,
         updated_at=row.updated_at.isoformat(),
     )

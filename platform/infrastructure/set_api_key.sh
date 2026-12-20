@@ -22,10 +22,10 @@ ENV_FILE="$SCRIPT_DIR/.env"
 ENV_EXAMPLE="$SCRIPT_DIR/../.env.example"
 
 KEY_NAME="${1:-}"
-VALID_KEYS="OPENROUTER_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY"
+VALID_KEYS="OPENROUTER_API_KEY GEMINI_API_KEY ANTHROPIC_API_KEY OPENAI_API_KEY"
 
 if [[ -z "$KEY_NAME" ]]; then
-  echo "Usage: $0 <OPENROUTER_API_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY> [value]" >&2
+  echo "Usage: $0 <OPENROUTER_API_KEY|GEMINI_API_KEY|ANTHROPIC_API_KEY|OPENAI_API_KEY> [value]" >&2
   exit 1
 fi
 
@@ -69,6 +69,7 @@ echo "Set $KEY_NAME=$MASKED in infrastructure/.env"
 # Point MODEL_PROVIDER at the key you just set, so it's actually used.
 case "$KEY_NAME" in
   OPENROUTER_API_KEY) PROVIDER=openrouter ;;
+  GEMINI_API_KEY)     PROVIDER=gemini ;;
   ANTHROPIC_API_KEY)  PROVIDER=anthropic ;;
   OPENAI_API_KEY)     PROVIDER=openai ;;
 esac

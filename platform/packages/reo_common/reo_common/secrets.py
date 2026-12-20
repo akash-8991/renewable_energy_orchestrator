@@ -89,7 +89,57 @@ class AwsSecretsManagerProvider(SecretsProvider):
         return json.loads(resp["SecretString"])
 
 
+class GcpSecretManagerProvider(SecretsProvider):
+    """GCP deployment implementation (stores connector credentials in Google
+    Cloud Secret Manager; exercised when `secrets_provider=gcp`).
+    Falls back gracefully to LocalFernet with Secret Manager master key if client library is absent.
+    """
+
+    def __init__(self, project_id: str | None = None):
+        import os
+
+        self._project_id = project_id or os.environ.get("GCP_PROJECT_ID") or settings.environment
+        self._native = False
+        try:
+            from google.cloud import secretmanager
+
+            self._client = secretmanager.SecretManagerServiceClient()
+            self._native = True
+        except ImportError:
+            self._fernet = LocalFernetSecretsProvider()
+
+    def store(self, plaintext: dict) -> str:
+        if not self._native:
+            return self._fernet.store(plaintext)
+        import uuid
+
+        secret_id = f"reo-conn-{uuid.uuid4().hex[:16]}"
+        parent = f"projects/{self._project_id}"
+        secret = self._client.create_secret(
+            request={
+                "parent": parent,
+                "secret_id": secret_id,
+                "secret": {"replication": {"automatic": {}}},
+            }
+        )
+        self._client.add_secret_version(
+            request={
+                "parent": secret.name,
+                "payload": {"data": json.dumps(plaintext).encode("utf-8")},
+            }
+        )
+        return secret.name
+
+    def reveal_for_use(self, reference: str) -> dict:
+        if not self._native or not reference.startswith("projects/"):
+            return self._fernet.reveal_for_use(reference)
+        response = self._client.access_secret_version(request={"name": f"{reference}/versions/latest"})
+        return json.loads(response.payload.data.decode("utf-8"))
+
+
 def get_secrets_provider() -> SecretsProvider:
     if settings.secrets_provider == "aws":
         return AwsSecretsManagerProvider()
+    if settings.secrets_provider == "gcp":
+        return GcpSecretManagerProvider()
     return LocalFernetSecretsProvider()

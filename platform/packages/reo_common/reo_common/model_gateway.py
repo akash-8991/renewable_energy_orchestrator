@@ -15,11 +15,11 @@ The gateway:
   - logs model/version/tokens/latency for every call (TRD §5 guardrail),
   - never receives raw secrets/credentials — callers redact/tokenise first.
 
-Four implementations: OpenRouter (default — a single OpenAI-compatible
+Five implementations: OpenRouter (default — a single OpenAI-compatible
 endpoint in front of many providers/models, https://openrouter.ai),
-Anthropic (direct), OpenAI (direct), and Mock (deterministic, zero-cost,
-used for tests and whenever no API key is configured so the whole pipeline
-still runs).
+Google Gemini (via Google's OpenAI-compatible endpoint), Anthropic (direct),
+OpenAI (direct), and Mock (deterministic, zero-cost, used for tests and
+whenever no API key is configured so the whole pipeline still runs).
 """
 
 from __future__ import annotations
@@ -449,6 +449,29 @@ class OpenRouterModelGateway(OpenAIModelGateway):
         )
 
 
+class GeminiModelGateway(OpenAIModelGateway):
+    """Google Gemini API — using Google's OpenAI-compatible endpoint
+    (https://generativelanguage.googleapis.com/v1beta/openai/). Point model at
+    any Gemini model (e.g. "gemini-2.5-flash", "gemini-1.5-flash", "gemini-1.5-pro")."""
+
+    provider_name = "gemini"
+
+    def __init__(self, api_key: str | None = None, model: str | None = None):
+        import os
+
+        resolved_key = (
+            api_key
+            or settings.gemini_api_key
+            or os.environ.get("GEMINI_API_KEY")
+            or os.environ.get("GOOGLE_API_KEY")
+        )
+        super().__init__(
+            api_key=resolved_key,
+            model=model or settings.gemini_model,
+            base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
+        )
+
+
 class MockModelGateway(ModelGateway):
     """Deterministic, zero-cost, schema-valid mock. Used for tests and as the
     zero-config default so the full pipeline is runnable with no API key."""
@@ -526,13 +549,19 @@ def _attach_rate_limiter(gateway: ModelGateway) -> ModelGateway:
 
 
 def get_model_gateway() -> ModelGateway:
+    import os
+
     provider = settings.model_provider
     if provider == "openrouter" and settings.openrouter_api_key:
         return _attach_rate_limiter(OpenRouterModelGateway())
+    if provider == "gemini" and (
+        settings.gemini_api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    ):
+        return _attach_rate_limiter(GeminiModelGateway())
     if provider == "anthropic" and settings.anthropic_api_key:
         return _attach_rate_limiter(AnthropicModelGateway())
     if provider == "openai" and settings.openai_api_key:
         return _attach_rate_limiter(OpenAIModelGateway())
-    if provider in ("openrouter", "anthropic", "openai"):
+    if provider in ("openrouter", "gemini", "anthropic", "openai"):
         logger.warning("model_provider=%s but no API key configured — falling back to mock gateway", provider)
     return MockModelGateway()

@@ -17,6 +17,7 @@ COPY platform/guardrails /app/platform/guardrails
 COPY platform/evaluation /app/platform/evaluation
 COPY platform/policy /app/platform/policy
 COPY platform/output /app/platform/output
+COPY platform/models_artifacts /app/platform/models_artifacts
 
 COPY platform/agent /app/platform/agent
 

@@ -36,6 +36,7 @@ from ..ingestion.file_ingest import (
 )
 from ..ingestion.hackathon_dataset import (
     KNOWN_TABLE_KEYS,
+    UNMAPPED_TABLE_KEYS,
     ingest_reference_rows,
     normalize_table_key,
 )
@@ -135,7 +136,17 @@ def _validate_database_connector_url(url: str) -> str | None:
         return f"only postgresql connection strings are supported (got {parsed.drivername!r})"
     if not parsed.host:
         return "connection string has no host"
-    result = check_outbound_host(parsed.host, parsed.port or 5432, tenant_egress_allowlist=DATABASE_CONNECTOR_ALLOWED_HOSTS)
+    allowed_hosts = list(DATABASE_CONNECTOR_ALLOWED_HOSTS)
+    try:
+        main_db_host = make_url(settings.database_url).host
+        if main_db_host and main_db_host not in allowed_hosts:
+            allowed_hosts.append(main_db_host)
+    except Exception:
+        pass
+    egress_allowlist = getattr(settings, "tenant_egress_allowlist", "") or ""
+    if egress_allowlist:
+        allowed_hosts.extend([h.strip() for h in egress_allowlist.split(",") if h.strip()])
+    result = check_outbound_host(parsed.host, parsed.port or 5432, tenant_egress_allowlist=allowed_hosts)
     if not result.allowed:
         return f"host rejected by egress policy: {result.reason}"
     return None
@@ -340,6 +351,49 @@ def activate_connector(
                                  **({"maker_checker_overridden_by_platform_admin": True} if own_connector else {})})
     db.commit()
     return _to_summary(db, connector)
+
+
+@router.delete("/{connector_id}")
+def delete_connector(
+    connector_id: str,
+    ctx: AuthContext = Depends(require_permission("manage:connectors")),
+    db: Session = Depends(db_session),
+) -> dict:
+    connector = db.execute(select(Connector).where(Connector.id == connector_id)).scalar_one_or_none()
+    if connector is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "connector not found")
+    db.delete(connector)
+    append_audit_event(
+        db,
+        tenant_id=ctx.tenant_id,
+        actor_id=ctx.user_id,
+        actor_label=ctx.email,
+        event_type="connector.deleted",
+        payload={"connector_id": connector_id, "name": connector.name},
+    )
+    db.commit()
+    return {"status": "deleted", "id": connector_id}
+
+
+@router.delete("")
+def delete_all_connectors(
+    ctx: AuthContext = Depends(require_permission("manage:connectors")),
+    db: Session = Depends(db_session),
+) -> dict:
+    connectors = db.execute(select(Connector).where(Connector.tenant_id == ctx.tenant_id)).scalars().all()
+    count = len(connectors)
+    for c in connectors:
+        db.delete(c)
+    append_audit_event(
+        db,
+        tenant_id=ctx.tenant_id,
+        actor_id=ctx.user_id,
+        actor_label=ctx.email,
+        event_type="connectors.cleared",
+        payload={"count": count},
+    )
+    db.commit()
+    return {"status": "cleared", "deleted_count": count}
 
 
 @router.post("/{connector_id}/disable", response_model=ConnectorSummary)
@@ -718,7 +772,18 @@ def _ingest_data_file(
     readings newer than last time are taken). Returns (rows, lineage_id,
     detail)."""
     table_key = normalize_table_key(filename)
+    if table_key in UNMAPPED_TABLE_KEYS:
+        return 0, None, {
+            "table": table_key,
+            "status": "not_mapped",
+            "message": f"{table_key!r} isn't mapped onto a canonical entity yet (see hackathon_dataset.py's documented scope)",
+        }
     if table_key in KNOWN_TABLE_KEYS:
+        if table_key == "customer_energy_consumption_tariff":
+            result = ingest_reference_rows(
+                db, ctx.tenant_id, table_key, rows=None, source_label=f"connector:{connector.name}", content=content
+            )
+            return result.get("count", 0), result.get("lineage_id"), result
         rows = rows_from_file(filename, content)
         result = ingest_reference_rows(db, ctx.tenant_id, table_key, rows, source_label=f"connector:{connector.name}")
         return result.get("count", 0), result.get("lineage_id"), result

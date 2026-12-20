@@ -12,10 +12,11 @@ from .base import AgentEnvelope, run_agent
 
 SPECIALIST_PROMPT = """You are the Forecast Agent.
 
-Scope: review the forecast bundle (solar, wind, demand, price) that the optimizer used for this
-decision cycle. Report on quantile spread (q10/q50/q90) as an uncertainty signal, whether any
-series is flagged as a fallback/baseline forecast rather than a trained model, and whether the
-spread looks unusually wide (a possible sign of a volatile period the operator should know about).
+Scope: review the forecast bundle (solar, wind, demand, price) and the trained model's validation
+KPIs (WAPE, MPE, Peak WAPE, improvement vs baseline) that the optimizer used for this decision
+cycle. Report on quantile spread (q10/q50/q90), MPE directional bias, WAPE accuracy, whether any
+series is flagged as a fallback/baseline forecast rather than a trained model, and whether peak
+demand risk or high forecast error warrants escalating to human approval.
 
 You never select or deploy a different forecast model yourself — that is a Model Admin action.
 If a forecast series is missing entirely for an asset that should have one, that is at least a
@@ -41,7 +42,12 @@ def assess(gateway: ModelGateway, bundle: EvidenceBundle, tenant_id: str, correl
             "model_versions": sorted({r["model_version"] for r in rows}),
         }
 
-    evidence = {"forecast_summary_by_variable": summary, "assets_expected_to_forecast": [a for a in bundle.assets if a["asset_type"] in ("solar", "wind", "consumer", "grid_interconnection")]}
+    evidence = {
+        "forecast_summary_by_variable": summary,
+        "forecast_kpis": bundle.forecast_kpis,
+        "forecast_trajectory": bundle.forecast_trajectory,
+        "assets_expected_to_forecast": [a for a in bundle.assets if a["asset_type"] in ("solar", "wind", "consumer", "grid_interconnection")],
+    }
     return run_agent(
         gateway, agent_name="forecast", tenant_id=tenant_id, correlation_id=correlation_id,
         specialist_prompt=SPECIALIST_PROMPT, evidence=evidence,

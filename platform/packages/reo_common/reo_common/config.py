@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     s3_access_key: str = "reo-minio"
     s3_secret_key: str = "reo-minio-secret"
     s3_region: str = "eu-west-1"
+    s3_signature_version: str = "s3"
     s3_bucket_exports: str = "reo-exports"
     s3_bucket_lakehouse: str = "reo-lakehouse"
     s3_bucket_quarantine: str = "reo-quarantine"
@@ -54,10 +55,13 @@ class Settings(BaseSettings):
 
     # Secrets vault (local Fernet master key; AWS deployment uses Secrets Manager/KMS instead)
     vault_master_key: str = "y2N4x8dGm4KxG3nq6z2m3sVfR8k1cQ2s1r7pR9lY1yE="
-    secrets_provider: str = "local"  # local | aws
+    secrets_provider: str = "local"  # local | aws | gcp
+    tenant_egress_allowlist: str = ""
 
     # Model gateway
-    model_provider: str = "mock"  # openrouter | anthropic | openai | mock
+    model_provider: str = "mock"  # openrouter | anthropic | openai | gemini | mock
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-2.5-flash"
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-sonnet-5"
     openai_api_key: str | None = None

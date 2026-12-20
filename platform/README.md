@@ -211,9 +211,9 @@ OPENROUTER_API_KEY=sk-or-v1-...        # https://openrouter.ai/settings/keys
 OPENROUTER_MODEL=openai/gpt-4o-mini    # any OpenRouter model slug
 ```
 
-`platform/infrastructure/.env` is gitignored — never commit a real key. Anthropic and OpenAI
-direct (non-OpenRouter) are also supported: set `MODEL_PROVIDER=anthropic` or `openai` and the
-matching `*_API_KEY`/`*_MODEL` instead.
+`platform/infrastructure/.env` is gitignored — never commit a real key. Google Gemini, Anthropic,
+and OpenAI direct (non-OpenRouter) are also supported: set `MODEL_PROVIDER=gemini`, `anthropic`, or `openai`
+and the matching `*_API_KEY`/`*_MODEL` instead (e.g. `GEMINI_API_KEY=...`, `GEMINI_MODEL=gemini-2.5-flash`).
 
 **Rate limiting:** every model-gateway call (every agent, the document-intake vision path) is
 gated by a per-tenant Redis-backed cap enforced *before* the provider is called, so a blocked call

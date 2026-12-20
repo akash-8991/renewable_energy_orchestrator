@@ -4,7 +4,7 @@
 Otherwise: **Part A** runs the whole platform on your own machine with Docker Compose from a
 terminal (5–10 minutes, free). **Part B** hosts it for real on AWS using the Terraform in
 `infrastructure/terraform/` (~45–60 minutes the first time, real AWS cost — see the estimate in
-that section before you start). **Part C** notes what changes on another cloud.
+that section before you start). **Part C** provides the full Google Cloud Platform (GCP) deployment using Google Cloud Run (and GKE Autopilot), Cloud SQL for PostgreSQL, and Memorystore Redis.
 
 Every command below is written to be copy-pasted as-is from `platform/` unless a step says
 otherwise.
@@ -99,7 +99,7 @@ needed and prompts for the key with hidden input (never echoed, never in shell h
 ```
 
 It also offers to set `MODEL_PROVIDER=openrouter` to match. Re-run it any time to rotate the key
-or switch provider (`ANTHROPIC_API_KEY`/`OPENAI_API_KEY` are supported the same way).
+or switch provider (`GEMINI_API_KEY`/`ANTHROPIC_API_KEY`/`OPENAI_API_KEY` are supported the same way).
 
 Or by hand: `cp .env.example infrastructure/.env`, then open `infrastructure/.env` in your editor
 and fill in:
@@ -855,30 +855,126 @@ lock (already in the Terraform) are the equivalent — set the RDS retention per
 migrations before the api starts (it has its own image: always rebuild it with the rest). Roll back by
 restoring the pre-upgrade backup; migrations are forward-only in practice.
 
-## Part C — Other clouds
+## Part C — Google Cloud Platform (GCP) Deployment
 
-The Terraform in this repo is AWS-specific (ECS Fargate, RDS, ElastiCache, ALB, S3+CloudFront,
-Secrets Manager). Nothing in the *application* is AWS-specific — every service is a plain Docker
-container reading configuration from environment variables (`config.py` in each language), and
-`reo_common/secrets.py` already has a `SecretsProvider` interface with local/AWS implementations
-that a GCP Secret Manager or Azure Key Vault implementation could sit behind the same way.
+This deployment runs on **Google Cloud Platform (GCP)** using:
+- **Container Service**: **Google Cloud Run** (primary serverless container platform) and accommodates **GKE Autopilot** (managed Kubernetes).
+- **Database Service**: **Cloud SQL for PostgreSQL 16** (private IP, automated backups, regional high availability).
+- **Event Bus / Cache**: **Google Cloud Memorystore for Redis** (Redis 7).
+- **Container Registry**: **Google Cloud Artifact Registry** (`asia-south1-docker.pkg.dev/...`).
+- **Secrets Management**: **Google Cloud Secret Manager**.
+- **Object Storage**: **Google Cloud Storage (GCS)**.
+- **Default Region**: `asia-south1` (Mumbai, India).
 
-The general shape to replicate on another cloud:
+Infrastructure as Code is provided in [`infrastructure/terraform_gcp/`](file:///Users/akash/Desktop/Projects/Google_Buildathon/platform/infrastructure/terraform_gcp), and Kubernetes manifests are provided in [`infrastructure/k8s/`](file:///Users/akash/Desktop/Projects/Google_Buildathon/platform/infrastructure/k8s).
 
-| This deployment | GCP equivalent | Azure equivalent |
-|---|---|---|
-| ECS Fargate (6 services) | Cloud Run (each service, or GKE Autopilot) | Container Apps or AKS |
-| RDS PostgreSQL | Cloud SQL for PostgreSQL | Azure Database for PostgreSQL |
-| ElastiCache Redis | Memorystore for Redis | Azure Cache for Redis |
-| S3 + CloudFront | Cloud Storage + Cloud CDN | Blob Storage + Azure CDN/Front Door |
-| Secrets Manager | Secret Manager | Key Vault |
-| ALB | Cloud Load Balancing | Application Gateway |
+---
 
-There's no Terraform written for these today — replicating the AWS module structure (network →
-data services → app services → frontend, in that order, matching `network.tf`/`data.tf`/`ecs.tf`/
-`frontend.tf`) onto the equivalent provider's Terraform resources is the natural path if you need
-one of these instead of AWS. The simplest cloud-agnostic alternative for a quick eval deployment on
-any provider: any managed container platform that takes a `docker-compose.yml`-shaped input (e.g.
-a single beefy VM running `docker compose up -d --build` from `infrastructure/`, behind that
-provider's load balancer) gets you running fastest, at the cost of the HA/multi-AZ properties the
-AWS Terraform provides.
+### C1. Prerequisites
+
+1. Install Google Cloud SDK (`gcloud` CLI) and Terraform (`>= 1.5.0`):
+   ```bash
+   gcloud components install kubectl
+   ```
+2. Log in and configure your GCP project:
+   ```bash
+   gcloud auth login
+   gcloud auth application-default login
+   export GCP_PROJECT_ID="your-gcp-project-id"
+   gcloud config set project "$GCP_PROJECT_ID"
+   ```
+3. Enable required Google Cloud APIs:
+   ```bash
+   gcloud services enable \
+     compute.googleapis.com \
+     servicenetworking.googleapis.com \
+     vpcaccess.googleapis.com \
+     sqladmin.googleapis.com \
+     redis.googleapis.com \
+     artifactregistry.googleapis.com \
+     secretmanager.googleapis.com \
+     run.googleapis.com \
+     container.googleapis.com
+   ```
+
+---
+
+### C2. Provision Infrastructure with Terraform
+
+The Terraform module in `platform/infrastructure/terraform_gcp/` creates the VPC, Cloud SQL PostgreSQL 16, Memorystore Redis, Serverless VPC Access Connector, Secret Manager secrets, and Cloud Run services.
+
+```bash
+cd platform/infrastructure/terraform_gcp
+terraform init
+terraform plan -var="project_id=$GCP_PROJECT_ID" -var="region=asia-south1"
+terraform apply -auto-approve -var="project_id=$GCP_PROJECT_ID" -var="region=asia-south1"
+```
+
+Once applied, note the outputs (`api_url`, `web_url`, `cloudsql_connection_name`, `artifact_registry_repository`).
+
+---
+
+### C3. Build, Migrate, and Deploy (Automated Script)
+
+Run the automated deployment script from `platform/infrastructure/`:
+
+```bash
+cd platform/infrastructure
+export GCP_PROJECT_ID="your-gcp-project-id"
+export GCP_REGION="asia-south1"
+
+# Run full deployment (builds images, pushes to Artifact Registry, runs DB migrations, updates Cloud Run)
+./deploy_gcp.sh all
+```
+
+Or execute individual stages:
+- `./deploy_gcp.sh build-push`: Build and push all 7 Docker images to Artifact Registry.
+- `./deploy_gcp.sh migrate`: Run database migrations via a one-off Cloud Run job against Cloud SQL.
+- `./deploy_gcp.sh deploy-run`: Update Cloud Run services with newly pushed images.
+
+---
+
+### C4. Deploying to GKE Autopilot (Alternative)
+
+If you prefer running on Kubernetes instead of Cloud Run, the Terraform module provisions a GKE Autopilot cluster (`reo-autopilot-cluster`), and manifests are located in `infrastructure/k8s/`:
+
+```bash
+cd platform/infrastructure
+# Deploy to GKE Autopilot
+./deploy_gcp.sh deploy-k8s
+```
+
+Or apply manually:
+```bash
+gcloud container clusters get-credentials reo-autopilot-cluster --region=asia-south1
+sed "s/PROJECT_ID/$GCP_PROJECT_ID/g" k8s/namespace.yaml | kubectl apply -f -
+sed "s/PROJECT_ID/$GCP_PROJECT_ID/g" k8s/configmap.yaml | kubectl apply -f -
+sed "s/PROJECT_ID/$GCP_PROJECT_ID/g" k8s/api.yaml | kubectl apply -f -
+sed "s/PROJECT_ID/$GCP_PROJECT_ID/g" k8s/web.yaml | kubectl apply -f -
+sed "s/PROJECT_ID/$GCP_PROJECT_ID/g" k8s/ot-gateway-sim.yaml | kubectl apply -f -
+sed "s/PROJECT_ID/$GCP_PROJECT_ID/g" k8s/workers.yaml | kubectl apply -f -
+```
+
+---
+
+### C5. Database Seeding & Verification
+
+To seed the reference demo portfolio into your Cloud SQL database:
+
+```bash
+gcloud run jobs deploy reo-seed \
+  --image="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/reo-services/api:latest" \
+  --region="${GCP_REGION}" \
+  --command="python" \
+  --args="/app/platform/database/seed.py" \
+  --set-secrets="DATABASE_URL=reo-database-url:latest,ASYNC_DATABASE_URL=reo-async-database-url:latest" \
+  --vpc-connector="reo-connector" \
+  --service-account="reo-workload-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+
+gcloud run jobs execute reo-seed --region="${GCP_REGION}" --wait
+```
+
+Then visit the `web_url` output from Cloud Run (or the GKE Ingress) in your browser. Demo login:
+- **Tenant slug**: `demo-utility`
+- **Email**: `tenant.admin@demo-utility.test`
+- **Password**: `Password123!`

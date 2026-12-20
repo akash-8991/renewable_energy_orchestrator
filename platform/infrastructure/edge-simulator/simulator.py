@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 
 from database.connection import SessionLocal, break_glass_cross_tenant
 from reo_common.events import CloudEvent, EventBus, STREAM_TELEMETRY
-from reo_common.heartbeat import beat
+from reo_common.heartbeat import beat, start_worker_health_server
 from reo_common.config import get_settings, is_local_environment
 from models.canonical import Asset, Battery, Tenant
 from sqlalchemy import select
@@ -134,6 +134,9 @@ def load_portfolio() -> tuple[str, list[Asset], dict[str, Battery]]:
             batteries = db.execute(select(Battery).where(Battery.tenant_id == tenant.id)).scalars().all()
             battery_by_asset = {b.asset_id: b for b in batteries}
             return tenant.id, list(assets), battery_by_asset
+    except Exception as exc:
+        log.warning("load_portfolio waiting for schema/seed: %s", exc)
+        return "", [], {}
     finally:
         db.close()
 
@@ -145,6 +148,7 @@ def _reset_asset_state(assets: list[Asset], batteries: dict[str, Battery]) -> tu
 
 
 def main() -> None:
+    start_worker_health_server()
     if not is_local_environment(get_settings()) and os.environ.get("SIMULATORS_ENABLED", "").lower() != "true":
         # This service fabricates telemetry. In a real environment it would
         # write synthetic readings into the live tenant next to the real ones.

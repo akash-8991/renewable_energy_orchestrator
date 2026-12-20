@@ -132,16 +132,18 @@ def _enforce_tenant_isolation(execute_state) -> None:
 # ---------------------------------------------------------------------------
 
 sync_engine = None
+engine = None
 SessionLocal: sessionmaker | None = None
 async_engine = None
 AsyncSessionLocal: async_sessionmaker | None = None
 
 
 def init_engines(database_url: str | None = None, async_database_url: str | None = None) -> None:
-    global sync_engine, SessionLocal, async_engine, AsyncSessionLocal
+    global sync_engine, engine, SessionLocal, async_engine, AsyncSessionLocal
     from sqlalchemy import create_engine
 
     sync_engine = create_engine(database_url or settings.database_url, pool_pre_ping=True, future=True)
+    engine = sync_engine
     SessionLocal = sessionmaker(bind=sync_engine, autoflush=False, autocommit=False, future=True)
 
     async_engine = create_async_engine(

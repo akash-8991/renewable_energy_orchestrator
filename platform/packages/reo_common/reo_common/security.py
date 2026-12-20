@@ -111,6 +111,16 @@ PERMISSIONS: dict[str, set[str]] = {
 _ALL_PERMISSIONS: frozenset[str] = frozenset(p for perms in PERMISSIONS.values() for p in perms)
 
 
+def _is_platform_admin_role(role: Any) -> bool:
+    if not role:
+        return False
+    val = getattr(role, "value", role)
+    if not isinstance(val, str):
+        val = str(val)
+    normalized = val.strip().lower().replace(" ", "_").replace("-", "_")
+    return normalized in ("platform_admin", "platformadmin", "superuser", "super_user")
+
+
 class AuthContext:
     def __init__(self, user_id: str, tenant_id: str, roles: list[str], email: str, display_name: str = ""):
         self.user_id = user_id
@@ -118,6 +128,10 @@ class AuthContext:
         self.roles = roles
         self.email = email
         self.display_name = display_name or email
+
+    @property
+    def is_platform_admin(self) -> bool:
+        return any(_is_platform_admin_role(r) for r in (self.roles or []))
 
     @property
     def permissions(self) -> set[str]:
@@ -130,23 +144,25 @@ class AuthContext:
         # reads this same set via GET /auth/me, shows every control too
         # instead of hiding ones gated by a permission the role wasn't
         # otherwise individually assigned.
-        if Role.PLATFORM_ADMIN.value in self.roles:
+        if self.is_platform_admin:
             return set(_ALL_PERMISSIONS)
         perms: set[str] = set()
-        for role in self.roles:
+        for role in (self.roles or []):
             perms |= PERMISSIONS.get(role, set())
         return perms
 
     def has_permission(self, permission: str) -> bool:
+        if self.is_platform_admin:
+            return True
         return permission in self.permissions
 
     def require(self, permission: str) -> None:
+        if self.is_platform_admin:
+            return
         if not self.has_permission(permission):
             raise PermissionError(f"missing permission: {permission}")
 
     def has_role(self, role: str) -> bool:
-        return role in self.roles
-
-    @property
-    def is_platform_admin(self) -> bool:
-        return Role.PLATFORM_ADMIN.value in self.roles
+        if self.is_platform_admin:
+            return True
+        return role in (self.roles or [])

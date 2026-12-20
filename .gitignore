@@ -1,33 +1,48 @@
-__pycache__/
-*.pyc
-.venv/
-venv/
-*.egg-info/
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-node_modules/
-dist/
-build/
-*.tsbuildinfo
+# Environments and secrets
 .env
 .env.*
-!.env.example
-*.log
-.DS_Store
+*.env
+*.key
+*.pem
+credentials*.json
+service-account*.json
+
+# Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
 .terraform.lock.hcl
-platform/infra/terraform/*.tfvars
 
-# Reference docs containing a live API key in plaintext (OpenRouter) — the
-# key itself lives only in the gitignored .env files, never here.
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+env/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Web
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+dist/
+build/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Masked hackathon utility data & local scratch/deliverables (NEVER commit)
+statement_1/
+data/
+Submission/
+Hackathon_Backups/
+scratch/
+platform/models_artifacts/feeder_profiles.parquet
 Open_Router.docx
-Open_Router_API.docx
-
-# Raw reference dataset (100+MB of CSVs) — mounted read-only into the api
-# container (see infra/docker-compose.yml's `../../data:/data:ro`), not
-# meant to live in git history. See docs/DATA_INGESTION.md for what's done
-# with it and how to point the platform at your own copy.
-/data/
+REO_User_Guide.docx

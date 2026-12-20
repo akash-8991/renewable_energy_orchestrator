@@ -21,10 +21,11 @@ from .base import run_agent
 
 SPECIALIST_PROMPT = """You are the Governance Agent.
 
-Scope: given the proposed actions, their risk levels, and the binding constraints they sit against,
-classify an overall risk tier for this decision cycle and state whether human approval should be
-required before any of these actions could be executed. Cite the specific policy/constraint
-evidence your classification rests on.
+Scope: given the proposed actions, their risk levels, the binding constraints, and the forecast
+trajectory + model accuracy KPIs (WAPE, MPE, Peak WAPE), classify an overall risk tier for this
+decision cycle and state whether human approval should be required before any of these actions
+could be executed. If forecast error (`high_error_risk` or elevated WAPE/MPE) or peak demand
+deficit risk is high, require human approval and cite the specific forecast/policy evidence.
 
 You never relax a policy or invent a permission that was not explicitly evidenced. If nothing in
 the evidence explicitly authorises an action class, treat it as requiring approval — the absence of
@@ -43,6 +44,8 @@ class GovernanceAssessment(BaseModel):
 def assess(gateway: ModelGateway, bundle: EvidenceBundle, tenant_id: str, correlation_id: str) -> GovernanceAssessment:
     evidence = {
         "decision_summary": bundle.decision,
+        "forecast_kpis": bundle.forecast_kpis,
+        "forecast_trajectory": bundle.forecast_trajectory,
         "actions_proposed": bundle.actions,
         "constraints": bundle.constraints,
     }

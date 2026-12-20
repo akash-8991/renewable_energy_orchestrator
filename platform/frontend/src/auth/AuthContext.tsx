@@ -7,9 +7,16 @@ interface AuthState {
   displayName: string | null;
   roles: string[];
   permissions: string[];
+  isPlatformAdmin: boolean;
   login: (tenantSlug: string, email: string, password: string) => Promise<void>;
   logout: () => void;
   hasPermission: (p: string) => boolean;
+}
+
+function isPlatformAdminRole(r: string): boolean {
+  if (!r) return false;
+  const norm = r.toLowerCase().trim().replace(/[\s-]+/g, "_");
+  return norm === "platform_admin" || norm === "superuser";
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -56,12 +63,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setDisplayName(null);
   }
 
+  const isPlatformAdmin = roles.some(isPlatformAdminRole);
+
   function hasPermission(p: string) {
+    if (isPlatformAdmin) return true;
     return permissions.includes(p);
   }
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, loading, displayName, roles, permissions, login, logout, hasPermission }}>
+    <AuthContext.Provider value={{ isAuthenticated, loading, displayName, roles, permissions, isPlatformAdmin, login, logout, hasPermission }}>
       {children}
     </AuthContext.Provider>
   );

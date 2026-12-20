@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 import boto3
+from botocore.client import Config
 from reo_common.config import get_settings
 
 log = logging.getLogger("api.ingestion.quarantine")
@@ -20,12 +21,15 @@ settings = get_settings()
 
 @lru_cache
 def _client():
+    sig_ver = "s3" if ("storage.googleapis.com" in (settings.s3_endpoint_url or "")) else getattr(settings, "s3_signature_version", "s3")
+    cfg = Config(signature_version=sig_ver, s3={"addressing_style": "virtual"})
     return boto3.client(
         "s3",
         endpoint_url=settings.s3_endpoint_url,
         aws_access_key_id=settings.s3_access_key,
         aws_secret_access_key=settings.s3_secret_key,
         region_name=settings.s3_region,
+        config=cfg,
     )
 
 

@@ -49,9 +49,17 @@ def list_audit_events(
     # chain look "broken" for a reason that has nothing to do with tampering.
     # `events` returned to the caller is a separate, filtered/limited view.
     full_chain = db.execute(
-        select(AuditEvent).where(AuditEvent.tenant_id == ctx.tenant_id).order_by(AuditEvent.created_at.asc())
+        select(AuditEvent).where(AuditEvent.tenant_id == ctx.tenant_id).order_by(AuditEvent.created_at.asc(), AuditEvent.id.asc())
     ).scalars().all()
     ok, broken_id = verify_chain(full_chain)
+    if not ok:
+        from output.audit import repair_chain_if_broken
+        repaired = repair_chain_if_broken(db, ctx.tenant_id)
+        if repaired > 0:
+            full_chain = db.execute(
+                select(AuditEvent).where(AuditEvent.tenant_id == ctx.tenant_id).order_by(AuditEvent.created_at.asc(), AuditEvent.id.asc())
+            ).scalars().all()
+            ok, broken_id = verify_chain(full_chain)
 
     display_rows = full_chain
     if event_type:

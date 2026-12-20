@@ -28,6 +28,8 @@ def assess(gateway: ModelGateway, bundle: EvidenceBundle, tenant_id: str, correl
     evidence = {
         "decision_summary": bundle.decision,
         "objective_policy": bundle.objective_policy,
+        "forecast_kpis": bundle.forecast_kpis,
+        "forecast_trajectory": bundle.forecast_trajectory,
         "actions_proposed": bundle.actions,
     }
     return run_agent(

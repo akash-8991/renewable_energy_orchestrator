@@ -70,12 +70,20 @@ export default function AuditExports() {
             Generates a governed Excel workbook for the last 500 decisions, with Decisions, Signals, Reasoning,
             Approvals, Acknowledgements and Export Metadata sheets. Requires the Auditor/DPO role.
           </p>
+          {requestExport.isError && (
+            <div className="error-banner" style={{ marginTop: 12 }}>
+              Failed to request export: {(requestExport.error as any)?.response?.data?.detail || requestExport.error.message}. (Note: Governed Export requires Auditor/DPO or Platform Admin role, e.g. auditor@demo-utility.test).
+            </div>
+          )}
           {activeExport && (
             <div className="card-body">
               <div className="row" style={{ marginBottom: 10 }}>
                 <Badge text={activeExport.status} />
                 {activeExport.row_count !== null && <span className="muted">{activeExport.row_count} rows</span>}
               </div>
+              {activeExport.status === "failed" && (
+                <div className="error-banner">Export generation failed. Please check worker logs or try again.</div>
+              )}
               {activeExport.checksum_sha256 && (
                 <div className="field">
                   <label>SHA-256 checksum</label>
@@ -86,10 +94,10 @@ export default function AuditExports() {
           )}
           <div className="card-footer">
             <button onClick={() => requestExport.mutate()} disabled={requestExport.isPending || (!!polling && activeExport?.status !== "complete" && activeExport?.status !== "failed")}>
-              Generate export
+              {requestExport.isPending ? "Requesting..." : "Generate export"}
             </button>
             {activeExport?.download_url && (
-              <a href={activeExport.download_url}><button className="secondary">Download .xlsx</button></a>
+              <a href={activeExport.download_url} target="_blank" rel="noopener noreferrer"><button className="secondary">Download .xlsx</button></a>
             )}
           </div>
         </div></div>

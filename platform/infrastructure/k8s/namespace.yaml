@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: reo
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: reo-sa
+  namespace: reo
+  annotations:
+    # GKE Workload Identity annotation
+    iam.gke.io/gcp-service-account: "reo-workload-sa@PROJECT_ID.iam.gserviceaccount.com"
