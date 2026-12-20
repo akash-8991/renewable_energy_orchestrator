@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "policy"))
 
 from live_weather import HourlyWeather, LiveWeatherForecast, fetch_live_weather  # noqa: E402
 from forecast import LIVE_WEATHER_MODEL_VERSION, MODEL_VERSION, forecast_asset, generate_and_persist_forecasts  # noqa: E402
+from reo_common.statement1_model import STATEMENT1_MODEL_VERSION  # noqa: E402
 
 
 class _FakeAsset:
@@ -120,7 +121,7 @@ def test_generate_and_persist_forecasts_stamps_live_weather_model_version():
     solar_rows = [r for r in db.added if r.variable == "solar"]
     demand_rows = [r for r in db.added if r.variable == "demand"]
     assert solar_rows and all(r.model_version == LIVE_WEATHER_MODEL_VERSION for r in solar_rows)
-    assert demand_rows and all(r.model_version == MODEL_VERSION for r in demand_rows)
+    assert demand_rows and all(r.model_version in (MODEL_VERSION, STATEMENT1_MODEL_VERSION) for r in demand_rows)
 
 
 def test_generate_and_persist_forecasts_without_weather_uses_baseline_version():

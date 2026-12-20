@@ -135,22 +135,44 @@ def test_exchange_code_for_claims_rejects_a_token_signed_by_a_different_key(monk
         auth_module._exchange_code_for_claims("some-auth-code")
 
 
+class _FakeTenantDB:
+    def __init__(self, tenant):
+        self._tenant = tenant
+
+    def execute(self, stmt):
+        tenant = self._tenant
+        return SimpleNamespace(scalar_one_or_none=lambda: tenant)
+
+
 def test_sso_login_requires_configuration(monkeypatch):
     monkeypatch.setattr(auth_module.settings, "oidc_issuer", None)
+    monkeypatch.setattr(
+        auth_module,
+        "get_or_create_platform_settings",
+        lambda db, tid: SimpleNamespace(sso_enabled=False),
+    )
+    fake_db = _FakeTenantDB(SimpleNamespace(id="tenant-1", slug="demo-utility"))
     from fastapi import HTTPException
 
     with pytest.raises(HTTPException) as exc_info:
-        auth_module.sso_login(tenant_slug="demo-utility")
-    assert exc_info.value.status_code == 501
+        auth_module.sso_login(tenant_slug="demo-utility", request=SimpleNamespace(), db=fake_db)
+    assert exc_info.value.status_code == 403
 
 
 def test_sso_login_redirects_to_the_public_authorize_url(monkeypatch):
     monkeypatch.setattr(auth_module.settings, "oidc_issuer", "http://keycloak:8080/realms/reo")
     monkeypatch.setattr(auth_module.settings, "oidc_client_id", "reo-platform")
+    monkeypatch.setattr(auth_module.settings, "oidc_client_secret", "reo-platform-secret")
     monkeypatch.setattr(auth_module.settings, "oidc_authorize_url_public", "http://localhost:8081/realms/reo/protocol/openid-connect/auth")
     monkeypatch.setattr(auth_module.settings, "oidc_redirect_uri", "http://localhost:8000/auth/sso/callback")
+    monkeypatch.setattr(
+        auth_module,
+        "get_or_create_platform_settings",
+        lambda db, tid: SimpleNamespace(sso_enabled=True),
+    )
+    fake_db = _FakeTenantDB(SimpleNamespace(id="tenant-1", slug="demo-utility"))
 
-    response = auth_module.sso_login(tenant_slug="demo-utility")
+    response = auth_module.sso_login(tenant_slug="demo-utility", request=SimpleNamespace(), db=fake_db)
     assert response.status_code in (302, 307)
     assert response.headers["location"].startswith("http://localhost:8081/realms/reo/protocol/openid-connect/auth?")
     assert "client_id=reo-platform" in response.headers["location"]
