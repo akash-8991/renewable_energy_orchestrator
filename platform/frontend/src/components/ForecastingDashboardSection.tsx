@@ -541,9 +541,9 @@ export default function ForecastingDashboardSection() {
             <>
               <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
                 <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  <Badge tone={data.test_data_info?.source_kind === "connector_stream" ? "ok" : "info"}>
-                    {data.test_data_info?.source_kind === "connector_stream" ? "Connector Studio · Live" : "Uploaded File"}
-                  </Badge>{" "}
+                  <Badge
+                    text={data.test_data_info?.source_kind === "connector_stream" ? "Connector Studio · Live" : "Uploaded File"}
+                  />{" "}
                   Live LightGBM forecast on <b>{data.test_data_info?.filename}</b> ({data.test_data_info?.row_count?.toLocaleString()} rows
                   across {data.test_data_info?.n_feeders?.toLocaleString()} meters)
                   {data.uploaded_metrics && (
