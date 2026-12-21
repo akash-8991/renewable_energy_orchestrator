@@ -599,7 +599,18 @@ def ingest_connector(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"kind={connector.kind!r} is registration/reachability-test only (scada dispatch always goes through ot-gateway-sim, never a connector, by design)")
     if connector.status != "active":
         raise HTTPException(status.HTTP_409_CONFLICT, f"connector must be active to ingest (currently {connector.status}) — test then activate it first")
-    return run_connector_ingest(db, ctx, connector, body.table_name)
+    result = run_connector_ingest(db, ctx, connector, body.table_name)
+    if result.rows_queued:
+        from ..services.live_forecasting import schedule_stream_forecast_refresh
+        schedule_stream_forecast_refresh(
+            ctx.tenant_id,
+            source_label=f"Connector: {connector.name}",
+            triggered_by=ctx.email,
+            min_interval_seconds=0.0,
+            respect_manual_upload=False,
+            delay_seconds=1.5,
+        )
+    return result
 
 
 def run_connector_ingest(

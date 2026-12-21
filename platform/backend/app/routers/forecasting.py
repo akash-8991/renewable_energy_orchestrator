@@ -32,7 +32,7 @@ from output.audit import append_audit_event
 from ..deps import db_session, require_permission
 from ..services.live_forecasting import (
     EXCEL_MAX_DATA_ROWS, clear_tenant_live_forecast, export_forecast_file, get_export_meta,
-    load_tenant_live_forecast, run_live_forecast_on_upload,
+    load_tenant_live_forecast, refresh_live_forecast_from_telemetry, run_live_forecast_on_upload,
 )
 
 router = APIRouter(prefix="/forecasting", tags=["forecasting"])
@@ -254,6 +254,38 @@ async def upload_test_data(
             "row_count": upload_info["row_count"],
             "n_feeders": upload_info["n_feeders"],
             "has_actuals": upload_info["has_actuals"],
+        },
+    )
+    db.commit()
+    return get_statement1_report(ctx=ctx, db=db)
+
+
+@router.post("/sync-connectors")
+def sync_forecast_from_connectors(
+    ctx: AuthContext = Depends(require_permission("read:dashboard")),
+    db: Session = Depends(db_session),
+) -> dict:
+    """Run live LightGBM forecasting directly on the latest consumption/load
+    telemetry ingested via Connector Studio (database tables, folder watcher,
+    or live streaming feeds)."""
+    res = refresh_live_forecast_from_telemetry(
+        db,
+        ctx.tenant_id,
+        source_label="Connector Studio (synced telemetry)",
+        triggered_by=ctx.email,
+        respect_manual_upload=False,
+    )
+    if res is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "No consumption/load telemetry found yet from Connector Studio. Activate & ingest a load connector first (at least 10 rows).",
+        )
+    append_audit_event(
+        db, tenant_id=ctx.tenant_id, actor_id=ctx.user_id, actor_label=ctx.email,
+        event_type="forecast.synced_from_connectors",
+        payload={
+            "row_count": res["test_data_info"]["row_count"],
+            "n_feeders": res["test_data_info"]["n_feeders"],
         },
     )
     db.commit()

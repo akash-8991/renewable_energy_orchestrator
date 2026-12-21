@@ -14,12 +14,19 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import math
 import os
+import threading
+import time
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+log = logging.getLogger("api.services.live_forecasting")
+_STREAM_REFRESH_LOCK = threading.Lock()
+_LAST_STREAM_REFRESH: dict[str, float] = {}
 
 EXCEL_MAX_DATA_ROWS = 1_000_000  # Safely below Excel's hard 1,048,576-row worksheet limit (incl. header)
 
@@ -166,8 +173,27 @@ def run_live_forecast_on_upload(
     else:
         raise ValueError("Only .parquet or .csv files are supported.")
 
+    return run_live_forecast_on_dataframe(
+        tenant_id=tenant_id,
+        df=df,
+        filename=filename,
+        uploaded_by=uploaded_by,
+        source_kind="upload",
+    )
+
+
+def run_live_forecast_on_dataframe(
+    *,
+    tenant_id: str,
+    df: pd.DataFrame,
+    filename: str,
+    uploaded_by: str,
+    source_kind: str = "upload",
+) -> dict:
+    """Run live LightGBM inference on an in-memory DataFrame (from either a
+    direct file upload or Connector Studio table/folder/stream ingestion)."""
     if df.empty:
-        raise ValueError("Uploaded dataset has 0 rows.")
+        raise ValueError("Dataset has 0 rows.")
 
     cols = list(df.columns)
     time_col = _find_col(cols, _TIME_CANDIDATES)
@@ -205,18 +231,35 @@ def run_live_forecast_on_upload(
     # Merge historical feeder profiles
     work = work.merge(profiles_df, on="METER_CODE", how="left")
 
-    # For any new/unseen meters in an uploaded labeled dataset, derive empirical scale
-    # from the uploaded file's own meter statistics so new consumption datasets score accurately
+    # For any new/unseen meters in an uploaded labeled dataset or Connector Studio
+    # telemetry, derive empirical scale from the meter's own statistics. Because
+    # gradient-boosted trees cannot extrapolate beyond their training target range
+    # (~0-50 kWh/15-min), unseen meters operating in kW/MW scale are normalized to
+    # global_mean for tree inference and rescaled back to native units afterward.
     has_actuals = bool(load_col is not None and int(work["actual"].notna().sum()) > 10)
+    work["_output_scale"] = 1.0
     if has_actuals:
+        unseen_mask = work["feeder_mean"].isna()
         emp = work.groupby("METER_CODE")["actual"].agg(
             emp_mean="mean", emp_std="std", emp_p75=lambda s: float(np.nanpercentile(s, 75))
         ).reset_index()
         work = work.merge(emp, on="METER_CODE", how="left")
-        work["feeder_mean"] = work["feeder_mean"].fillna(work["emp_mean"])
-        work["feeder_std"] = work["feeder_std"].fillna(work["emp_std"].fillna(0.0))
+        # Rescale unseen meters whose magnitude sits outside the trained kWh range
+        needs_rescale = unseen_mask & (work["emp_mean"].fillna(0.0) > 25.0)
+        scale_arr = np.where(
+            needs_rescale,
+            np.maximum(work["emp_mean"].fillna(global_mean).to_numpy(dtype=np.float64), 1e-6) / max(global_mean, 1e-6),
+            1.0,
+        )
+        work["_output_scale"] = scale_arr
+        work["feeder_mean"] = np.where(needs_rescale, global_mean, work["feeder_mean"].fillna(work["emp_mean"]))
+        work["feeder_std"] = np.where(
+            needs_rescale,
+            work["emp_std"].fillna(0.0) / np.maximum(scale_arr, 1e-6),
+            work["feeder_std"].fillna(work["emp_std"].fillna(0.0)),
+        )
         work["feeder_p75"] = work["feeder_p75"].fillna(work["emp_p75"])
-        work["feeder_recent_mean"] = work["feeder_recent_mean"].fillna(work["emp_mean"])
+        work["feeder_recent_mean"] = np.where(needs_rescale, global_mean, work["feeder_recent_mean"].fillna(work["emp_mean"]))
 
     ts = work["INTERVAL_END_TIME"]
     hour = ts.dt.hour.astype(np.int16)
@@ -259,9 +302,10 @@ def run_live_forecast_on_upload(
     work["slot_shape_ratio"] = slot_ratio
     work["expected_baseline_kwh"] = (fmean * slot_ratio * work["recent_ratio"].to_numpy()).astype(np.float32)
 
-    # LIVE LightGBM prediction
+    # LIVE LightGBM prediction (rescaled back to native units for unseen kW/MW meters)
     X = work[lgbm_features].to_numpy(dtype=np.float32)
-    preds = np.clip(booster.predict(X), 0.0, None).astype(np.float32)
+    raw_preds = np.clip(booster.predict(X), 0.0, None).astype(np.float64)
+    preds = (raw_preds * work["_output_scale"].to_numpy(dtype=np.float64)).astype(np.float32)
     h_idx = hour.to_numpy()
     pred_q10 = np.clip(preds * (1.0 + q10_rel[h_idx]), 0.0, None)
     pred_q90 = np.clip(preds * (1.0 + q90_rel[h_idx]), 0.0, None)
@@ -314,6 +358,12 @@ def run_live_forecast_on_upload(
         valid_mask = work["actual"].notna() & (work["actual"] >= 0)
         y_true = work.loc[valid_mask, "actual"].to_numpy(dtype=np.float64)
         y_pred = work.loc[valid_mask, "pred_lgbm"].to_numpy(dtype=np.float64)
+    else:
+        valid_mask = None
+        y_true = np.array([], dtype=np.float64)
+        y_pred = np.array([], dtype=np.float64)
+
+    if has_actuals and len(y_true) >= 5:
         uploaded_metrics = _compute_metrics(y_true, y_pred)
         pk_mask = work.loc[valid_mask, "is_evening_peak"].to_numpy() == 1
         if np.any(pk_mask):
@@ -350,6 +400,7 @@ def run_live_forecast_on_upload(
     upload_info = {
         "uploaded": True,
         "filename": filename,
+        "source_kind": source_kind,
         "row_count": int(len(work)),
         "n_feeders": int(work["METER_CODE"].nunique()),
         "has_actuals": has_actuals,
@@ -381,6 +432,133 @@ def run_live_forecast_on_upload(
     }
     tenant_upload_path(tenant_id).write_text(json.dumps(payload), encoding="utf-8")
     return payload
+
+
+_DEMAND_METRICS = ("demand_kw", "load_kw", "consumption_kwh", "demand_mw", "load_mw")
+
+
+def refresh_live_forecast_from_telemetry(
+    db,
+    tenant_id: str,
+    *,
+    source_label: str = "Connector Studio (live table / stream)",
+    triggered_by: str = "connector-poller",
+    respect_manual_upload: bool = False,
+    max_rows: int = 250_000,
+) -> dict | None:
+    """Query recent consumer/load Telemetry rows ingested via Connector Studio
+    (database table refresh, folder watcher, or streaming telemetry), run live
+    LightGBM inference, and update the tenant's Forecasting Dashboard section.
+
+    Returns the live forecast payload if >= 10 demand rows exist, else None."""
+    from sqlalchemy import and_, desc, or_, select
+    from models.canonical import Asset, Telemetry
+    from reo_common.platform_settings import get_or_create_platform_settings
+
+    row = get_or_create_platform_settings(db, tenant_id)
+    fc = dict(row.forecast_criteria) if isinstance(row.forecast_criteria, dict) else {}
+    existing = fc.get("test_data_upload")
+    if respect_manual_upload and isinstance(existing, dict) and existing.get("source_kind") == "upload":
+        return None
+
+    stmt = (
+        select(
+            Telemetry.event_time,
+            Asset.name,
+            Telemetry.asset_id,
+            Telemetry.value,
+            Telemetry.metric,
+        )
+        .join(Asset, Asset.id == Telemetry.asset_id)
+        .where(
+            Telemetry.tenant_id == tenant_id,
+            or_(
+                and_(Asset.asset_type == "consumer", Telemetry.metric.in_((*_DEMAND_METRICS, "power_kw"))),
+                Telemetry.metric.in_(_DEMAND_METRICS),
+            ),
+        )
+        .order_by(desc(Telemetry.event_time))
+        .limit(max_rows)
+    )
+    records = db.execute(stmt).all()
+    if len(records) < 10:
+        return None
+
+    # Sort chronologically and build canonical DataFrame for LightGBM scoring
+    records.reverse()
+    df = pd.DataFrame(
+        [
+            {
+                "interval_end_time": r.event_time,
+                "meter_code": r.name or r.asset_id,
+                "load_kw": abs(float(r.value)),
+            }
+            for r in records
+        ]
+    )
+
+    payload = run_live_forecast_on_dataframe(
+        tenant_id=tenant_id,
+        df=df,
+        filename=source_label,
+        uploaded_by=triggered_by,
+        source_kind="connector_stream",
+    )
+
+    fc["test_data_upload"] = payload["test_data_info"]
+    row.forecast_criteria = fc
+    row.updated_by = triggered_by
+    db.flush()
+    return payload
+
+
+def schedule_stream_forecast_refresh(
+    tenant_id: str,
+    *,
+    source_label: str = "Streaming Telemetry (live)",
+    triggered_by: str = "telemetry-consumer",
+    min_interval_seconds: float = 30.0,
+    respect_manual_upload: bool = True,
+    delay_seconds: float = 0.0,
+) -> None:
+    """Throttled non-blocking refresh of the Forecasting section when new
+    streaming demand telemetry lands on Redis Streams."""
+    now = time.monotonic()
+    with _STREAM_REFRESH_LOCK:
+        last = _LAST_STREAM_REFRESH.get(tenant_id, 0.0)
+        if now - last < min_interval_seconds:
+            return
+        _LAST_STREAM_REFRESH[tenant_id] = now
+
+    def _run():
+        if delay_seconds > 0:
+            time.sleep(delay_seconds)
+        from database.connection import SessionLocal, reset_current_tenant, set_current_tenant
+
+        db = SessionLocal()
+        token = set_current_tenant(tenant_id)
+        try:
+            res = refresh_live_forecast_from_telemetry(
+                db,
+                tenant_id,
+                source_label=source_label,
+                triggered_by=triggered_by,
+                respect_manual_upload=respect_manual_upload,
+            )
+            if res is not None:
+                db.commit()
+                log.info(
+                    "live forecast refreshed from %s for tenant %s (%d rows)",
+                    source_label, tenant_id, res["test_data_info"]["row_count"],
+                )
+        except Exception:
+            db.rollback()
+            log.exception("background live forecast refresh failed for tenant %s", tenant_id)
+        finally:
+            reset_current_tenant(token)
+            db.close()
+
+    threading.Thread(target=_run, name=f"live-fc-{tenant_id[:8]}", daemon=True).start()
 
 
 def _today_str() -> str:

@@ -107,6 +107,7 @@ def _process_batch(bus: EventBus, group: str, consumer: str) -> int:
 def _process_events(bus: EventBus, group: str, events: list) -> int:
     db = SessionLocal()
     processed = 0
+    demand_tenants: set[str] = set()
     try:
         with break_glass_cross_tenant():
             for entry_id, event in events:
@@ -143,8 +144,20 @@ def _process_events(bus: EventBus, group: str, events: list) -> int:
                     quarantine_payload("telemetry", event.to_dict(), reason="persist_error")
                 else:
                     processed += 1
+                    if event.data.get("metric") in ("demand_kw", "load_kw", "consumption_kwh", "power_kw", "demand_mw", "load_mw"):
+                        demand_tenants.add(event.tenant_id)
                 bus.ack(STREAM_TELEMETRY, group, entry_id)
             db.commit()
+            if demand_tenants:
+                from ..services.live_forecasting import schedule_stream_forecast_refresh
+                for tid in demand_tenants:
+                    schedule_stream_forecast_refresh(
+                        tid,
+                        source_label="Streaming Telemetry (live)",
+                        triggered_by="telemetry-consumer",
+                        min_interval_seconds=30.0,
+                        respect_manual_upload=True,
+                    )
     except Exception:
         db.rollback()
         log.exception("telemetry batch failed, will be redelivered to the consumer group")

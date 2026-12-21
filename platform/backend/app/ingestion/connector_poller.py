@@ -91,6 +91,15 @@ def poll_once(bus: EventBus) -> int:
         # cycle plans on it.
         if triggered_tenants:
             wait_until_processed(bus, STREAM_TELEMETRY, TELEMETRY_CONSUMER_GROUP, stream_head(bus, STREAM_TELEMETRY))
+            from ..services.live_forecasting import schedule_stream_forecast_refresh
+            for tenant_id in triggered_tenants:
+                schedule_stream_forecast_refresh(
+                    tenant_id,
+                    source_label="Connector Studio (auto-refresh)",
+                    triggered_by=POLLER_LABEL,
+                    min_interval_seconds=0.0,
+                    respect_manual_upload=False,
+                )
         for tenant_id in triggered_tenants:
             if _tenant_running(tenant_id):
                 request_decision_cycle(bus, tenant_id, "event:data_change", rows=total_new_rows)

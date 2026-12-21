@@ -119,6 +119,7 @@ interface PreprocessingAudit {
 interface TestDataInfo {
   uploaded: boolean;
   filename: string;
+  source_kind?: string;
   row_count: number;
   n_feeders: number;
   has_actuals?: boolean;
@@ -249,6 +250,17 @@ export default function ForecastingDashboardSection() {
       setTab("test");
     },
     onError: (err: any) => setUploadError(err?.response?.data?.detail || "Failed to upload test dataset"),
+  });
+
+  const syncConnectors = useMutation({
+    mutationFn: async () => (await api.post("/forecasting/sync-connectors")).data as Statement1Report,
+    onSuccess: (updated) => {
+      setUploadError(null);
+      qc.setQueryData(["forecast-statement1"], updated);
+      refetchExportMeta();
+      setTab("test");
+    },
+    onError: (err: any) => setUploadError(err?.response?.data?.detail || "Failed to sync from Connector Studio"),
   });
 
   const clearTest = useMutation({
@@ -509,21 +521,29 @@ export default function ForecastingDashboardSection() {
           {!testUploaded ? (
             <div className="empty-state" style={{ padding: 28 }}>
               <div style={{ fontWeight: 600, marginBottom: 6 }}>
-                No consumption / test dataset uploaded yet
+                No consumption / test dataset loaded yet
               </div>
               <p className="muted" style={{ fontSize: 13, margin: "0 0 14px" }}>
-                Upload any consumption load dataset (<code>.parquet</code> or <code>.csv</code>, e.g.{" "}
-                <code>2026-10.parquet</code> or <code>02_customer_energy_consumption_tariff.csv</code>) to run live
-                LightGBM forecasting and update the forecast results &amp; ROC-AUC curve.
+                Connect a load table / streaming feed in <b>Connector Studio</b> (auto-refreshes here on ingest/poll),
+                click <b>Sync from Connectors</b>, or upload a <code>.parquet</code> / <code>.csv</code> consumption dataset
+                to run live LightGBM forecasting and update the ROC-AUC curve.
               </p>
-              <button onClick={() => fileInputRef.current?.click()} disabled={uploadTest.isPending}>
-                {uploadTest.isPending ? "Running Live LightGBM Forecast..." : "Upload Consumption / Test Data (.parquet / .csv)"}
-              </button>
+              <div className="row" style={{ gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
+                <button onClick={() => syncConnectors.mutate()} disabled={syncConnectors.isPending}>
+                  {syncConnectors.isPending ? "Syncing Connector Telemetry..." : "Sync from Connector Studio"}
+                </button>
+                <button className="secondary" onClick={() => fileInputRef.current?.click()} disabled={uploadTest.isPending}>
+                  {uploadTest.isPending ? "Running Live LightGBM Forecast..." : "Upload Consumption / Test Data (.parquet / .csv)"}
+                </button>
+              </div>
             </div>
           ) : (
             <>
               <div className="row-between" style={{ marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
                 <p className="muted" style={{ fontSize: 13, margin: 0 }}>
+                  <Badge tone={data.test_data_info?.source_kind === "connector_stream" ? "ok" : "info"}>
+                    {data.test_data_info?.source_kind === "connector_stream" ? "Connector Studio · Live" : "Uploaded File"}
+                  </Badge>{" "}
                   Live LightGBM forecast on <b>{data.test_data_info?.filename}</b> ({data.test_data_info?.row_count?.toLocaleString()} rows
                   across {data.test_data_info?.n_feeders?.toLocaleString()} meters)
                   {data.uploaded_metrics && (
@@ -534,6 +554,14 @@ export default function ForecastingDashboardSection() {
                   )}
                 </p>
                 <div className="row" style={{ gap: 6 }}>
+                  <button
+                    className="secondary"
+                    style={{ padding: "4px 10px", fontSize: 12 }}
+                    onClick={() => syncConnectors.mutate()}
+                    disabled={syncConnectors.isPending}
+                  >
+                    {syncConnectors.isPending ? "Syncing..." : "Sync from Connectors"}
+                  </button>
                   <button
                     className="secondary"
                     style={{ padding: "4px 10px", fontSize: 12 }}
