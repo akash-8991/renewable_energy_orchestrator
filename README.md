@@ -3,7 +3,7 @@
 An autonomous, governed, closed-loop decision-and-control platform for coordinating renewable generation (solar & wind), battery energy storage systems (BESS), flexible consumer demand, grid interconnection, and wholesale energy market participation.
 
 **Live Application:** https://reo-web-d7ix5rx7bq-el.a.run.app  
-**Demo Video:** https://drive.google.com/file/d/1C27oC0_PWGlOhhl5oFB9Wz-tW5yqv2HW/view?usp=sharing  
+**Demo Video:** https://drive.google.com/file/d/10KbwFBoxSTxhLnkxDWe_xF1ogUdtcyL5/view?usp=drive_link
 **Windows Launcher (Latest Release):** https://github.com/akash-8991/renewable_energy_orchestrator/releases/latest
 
 > **Implementation Details:** The platform implementation lives in [`platform/`](platform/README.md), and the reference specification lives in `renewable_energy_orchestrator/`.
